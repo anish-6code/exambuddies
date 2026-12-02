@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0d1117;
+  --surface: #161b26;
+  --border: #283044;
+  --foreground: #e6e9f0;
+  --muted: #8b93a7;
+  --accent: #6d8cff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Summary text rendered from Markdown */
+.prose-summary h1, .prose-summary h2, .prose-summary h3 { font-weight: 600; margin: 1.1em 0 0.4em; }
+.prose-summary h1 { font-size: 1.35rem; }
+.prose-summary h2 { font-size: 1.15rem; }
+.prose-summary h3 { font-size: 1rem; }
+.prose-summary p { margin: 0.6em 0; line-height: 1.7; }
+.prose-summary ul, .prose-summary ol { margin: 0.5em 0 0.5em 1.4em; line-height: 1.7; }
+.prose-summary ul { list-style: disc; }
+.prose-summary ol { list-style: decimal; }
+.prose-summary strong { color: #fff; }
+.prose-summary code { background: #232a3a; padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+.prose-summary table { border-collapse: collapse; margin: 0.8em 0; }
+.prose-summary th, .prose-summary td { border: 1px solid var(--border); padding: 0.35em 0.6em; }
