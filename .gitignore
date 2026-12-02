@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+.next/
+out/
+next-env.d.ts
+
+# App data (never commit uploads or textbooks)
+uploads/
+samples/
+*.db
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
