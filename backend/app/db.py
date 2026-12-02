@@ -1,0 +1,64 @@
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlmodel import Field, Session, SQLModel, create_engine
+
+from .config import DATABASE_URL
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Exam(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    subject: str = ""
+    exam_date: Optional[str] = None  # ISO date, e.g. "2026-12-20"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Topic(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    exam_id: int = Field(foreign_key="exam.id", index=True)
+    title: str
+    unit: str = ""
+    status: str = "not_started"  # not_started | studying | done
+
+
+class Document(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    exam_id: Optional[int] = Field(default=None, foreign_key="exam.id", index=True)
+    filename: str
+    stored_path: str
+    file_hash: str = Field(index=True)
+    kind: str  # pptx | pdf
+    doc_type: str = "notes"  # book | slides | notes | past_paper
+    pages: int = 0
+    status: str = "uploaded"  # uploaded | parsed | failed
+    error: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Summary(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    document_id: int = Field(foreign_key="document.id", index=True)
+    file_hash: str = Field(index=True)
+    words: int
+    style: str  # bullets | simple | story | exam
+    marks: Optional[int] = None  # 2 | 5 | 10 when style == "exam"
+    content: str
+    word_count: int = 0
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+
+
+def init_db() -> None:
+    SQLModel.metadata.create_all(engine)
+
+
+def get_session():
+    with Session(engine) as session:
+        yield session
