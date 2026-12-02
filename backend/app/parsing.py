@@ -49,3 +49,45 @@ def extract_pptx(path: Path) -> list[Unit]:
                 lines.append("Speaker notes: " + notes)
         units.append({"number": i, "title": title, "text": "\n".join(lines)})
     return units
+
+
+def extract_pdf(path: Path) -> list[Unit]:
+    import pymupdf
+
+    units: list[Unit] = []
+    with pymupdf.open(str(path)) as doc:
+        for i, page in enumerate(doc, start=1):
+            text = page.get_text("text").strip()
+            first_line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
+            units.append({"number": i, "title": first_line[:120], "text": text})
+    return units
+
+
+def extract(path: Path, kind: str) -> list[Unit]:
+    if kind == "pptx":
+        return extract_pptx(path)
+    if kind == "pdf":
+        return extract_pdf(path)
+    raise ValueError(f"Unsupported kind: {kind}")
+
+
+def text_cache_path(stored_path: str) -> Path:
+    return Path(stored_path).with_suffix(".units.json")
+
+
+def parse_and_cache(stored_path: str, kind: str) -> list[Unit]:
+    """Extract once and keep the result next to the upload."""
+    cache = text_cache_path(stored_path)
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    units = extract(Path(stored_path), kind)
+    cache.write_text(json.dumps(units, ensure_ascii=False), encoding="utf-8")
+    return units
+
+
+def load_units(stored_path: str) -> list[Unit]:
+    return json.loads(text_cache_path(stored_path).read_text(encoding="utf-8"))
+
+
+def total_chars(units: list[Unit]) -> int:
+    return sum(len(u["title"]) + len(u["text"]) for u in units)

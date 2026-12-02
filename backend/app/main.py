@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 
 from .config import FRONTEND_ORIGIN, MAX_UPLOAD_MB, UPLOAD_DIR
 from .db import Document, get_session, init_db
+from .parsing import load_units, parse_and_cache, total_chars
 
 ALLOWED = {".pptx": "pptx", ".pdf": "pdf"}
 DOC_TYPES = {"book", "slides", "notes", "past_paper"}
@@ -67,6 +68,18 @@ async def upload_document(
         kind=ALLOWED[ext],
         doc_type=doc_type,
     )
+    try:
+        units = parse_and_cache(doc.stored_path, doc.kind)
+        doc.pages = len(units)
+        if total_chars(units) < 20:
+            doc.status = "failed"
+            doc.error = ("No readable text found. The file may be scanned images; "
+                         "scanned files are not supported yet.")
+        else:
+            doc.status = "parsed"
+    except Exception as exc:  # corrupt or password-protected files
+        doc.status = "failed"
+        doc.error = f"Could not read this file: {exc.__class__.__name__}"
     session.add(doc)
     session.commit()
     session.refresh(doc)
@@ -80,6 +93,18 @@ def list_documents(session: Session = Depends(get_session)):
 
 @app.get("/documents/{doc_id}", response_model=Document)
 def get_document(doc_id: int, session: Session = Depends(get_session)):
+    return _get_doc(session, doc_id)
+
+
+@app.get("/documents/{doc_id}/text")
+def get_document_text(doc_id: int, session: Session = Depends(get_session)):
+    doc = _get_doc(session, doc_id)
+    if doc.status != "parsed":
+        raise HTTPException(409, doc.error or "Document is not parsed.")
+    return {"document_id": doc.id, "units": load_units(doc.stored_path)}
+
+
+def _get_doc(session: Session, doc_id: int) -> Document:
     doc = session.get(Document, doc_id)
     if not doc:
         raise HTTPException(404, "Document not found.")
