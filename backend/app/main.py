@@ -1,14 +1,16 @@
 import hashlib
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
+from . import ai
 from .config import FRONTEND_ORIGIN, MAX_UPLOAD_MB, UPLOAD_DIR
-from .db import Document, get_session, init_db
+from .db import Document, Summary, get_session, init_db
 from .parsing import load_units, parse_and_cache, total_chars
 
 ALLOWED = {".pptx": "pptx", ".pdf": "pdf"}
@@ -102,6 +104,50 @@ def get_document_text(doc_id: int, session: Session = Depends(get_session)):
     if doc.status != "parsed":
         raise HTTPException(409, doc.error or "Document is not parsed.")
     return {"document_id": doc.id, "units": load_units(doc.stored_path)}
+
+
+class SummaryRequest(BaseModel):
+    words: int = Field(300, ge=50, le=3000)
+    style: Literal["bullets", "simple", "story", "exam"] = "bullets"
+    marks: Optional[Literal[2, 5, 10]] = None
+
+
+@app.post("/documents/{doc_id}/summary", response_model=Summary)
+def create_summary(doc_id: int, req: SummaryRequest, session: Session = Depends(get_session)):
+    doc = _get_doc(session, doc_id)
+    if doc.status != "parsed":
+        raise HTTPException(409, doc.error or "Document is not parsed.")
+    marks = req.marks if req.style == "exam" else None
+    if req.style == "exam" and marks is None:
+        raise HTTPException(422, "Choose 2, 5 or 10 marks for an exam answer.")
+
+    # Same file + same options = reuse the saved summary (no AI cost).
+    cached = session.exec(
+        select(Summary).where(
+            Summary.file_hash == doc.file_hash, Summary.words == req.words,
+            Summary.style == req.style, Summary.marks == marks,
+        )
+    ).first()
+    if cached:
+        return cached
+
+    label = "Slide" if doc.kind == "pptx" else "Page"
+    try:
+        content = ai.summarize(load_units(doc.stored_path), label, req.words, req.style, marks)
+    except ai.AIError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+    summary = Summary(document_id=doc.id, file_hash=doc.file_hash, words=req.words, style=req.style,
+                      marks=marks, content=content, word_count=ai.word_count(content))
+    session.add(summary)
+    session.commit()
+    session.refresh(summary)
+    return summary
+
+
+@app.get("/summaries", response_model=list[Summary])
+def list_summaries(session: Session = Depends(get_session)):
+    return session.exec(select(Summary).order_by(Summary.id.desc())).all()
 
 
 def _get_doc(session: Session, doc_id: int) -> Document:
