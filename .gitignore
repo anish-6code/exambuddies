@@ -23,3 +23,6 @@ samples/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Local preview config
+.claude/

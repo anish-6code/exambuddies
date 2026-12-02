@@ -27,6 +27,10 @@ const STYLES: { value: Style; label: string; hint: string }[] = [
 
 const MARKS: Marks[] = [2, 5, 10];
 
+function formatSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export default function SummarizePage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -118,7 +122,7 @@ export default function SummarizePage() {
             <span className="font-medium">{file ? file.name : "Drop a .pptx or .pdf here"}</span>
             <span className="mt-1 text-sm text-muted">
               {file
-                ? `${(file.size / 1024 / 1024).toFixed(1)} MB${doc ? ` · ${doc.pages} ${doc.kind === "pptx" ? "slides" : "pages"}` : ""}`
+                ? `${formatSize(file.size)}${doc ? ` · ${doc.pages} ${doc.kind === "pptx" ? "slides" : "pages"}` : ""}`
                 : "or click to choose a file"}
             </span>
           </button>
