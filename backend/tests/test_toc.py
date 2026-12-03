@@ -28,6 +28,31 @@ def test_toc_from_bookmarks(client, tmp_path):
     assert (norm["pdf_start"], norm["pdf_end"]) == (15, 17)
     assert norm["level"] == 2
 
+    assert data["page_offset"] == 3 and norm["printed_page"] == 12  # from footer numbers
+
     # second call is served from the database
     again = client.get(f"/documents/{doc['id']}/toc").json()
     assert [e["id"] for e in again["entries"]] == [e["id"] for e in data["entries"]]
+
+
+def test_toc_from_contents_page_with_offset(client, tmp_path):
+    """No bookmarks: read the printed contents page and shift by the front matter."""
+    doc = upload_book(client, make_book(tmp_path / "nobm.pdf", bookmarks=False, front_pages=5))
+    data = client.get(f"/documents/{doc['id']}/toc").json()
+    assert data["source"] == "contents" and data["page_offset"] == 5
+    norm = next(e for e in data["entries"] if e["title"] == "2.2 Normalization")
+    assert (norm["printed_page"], norm["pdf_start"], norm["pdf_end"]) == (12, 17, 19)
+
+
+def test_offset_from_headings_when_no_page_numbers(tmp_path):
+    from app.parsing import extract_pdf
+
+    units = extract_pdf(make_book(tmp_path / "nonum.pdf", bookmarks=False, front_pages=4, page_numbers=False))
+    entries = toc.read_contents(units, use_ai=False)
+    assert toc.detect_offset(units, entries, skip=2) == 4
+
+
+def test_no_index_at_all(client, tmp_path):
+    doc = upload_book(client, make_book(tmp_path / "plain.pdf", bookmarks=False, contents=False))
+    data = client.get(f"/documents/{doc['id']}/toc").json()
+    assert data["source"] == "none" and data["entries"] == []

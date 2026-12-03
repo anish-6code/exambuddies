@@ -43,6 +43,14 @@ def from_bookmarks(path: Path) -> list[Entry]:
     return entries
 
 
+def page_labels(path: Path) -> list[str]:
+    """Page labels stored in the PDF (e.g. 'iii', '1', '2'); empty strings if none."""
+    import pymupdf
+
+    with pymupdf.open(str(path)) as doc:
+        return [page.get_label() or "" for page in doc]
+
+
 def _lines(text: str) -> list[str]:
     return [" ".join(ln.split()) for ln in text.splitlines() if ln.strip()]
 
@@ -145,6 +153,74 @@ def read_contents(units: list[dict], use_ai: bool = True) -> list[Entry]:
     if len(entries) < 3 and use_ai:
         entries = parse_contents_ai(text)
     return entries
+
+
+def _norm(text: str) -> str:
+    text = NUMBERING.sub(lambda m: m.group(0)[len(m.group("num")):], text.strip())  # drop "4.2 "
+    text = CHAPTER_WORD.sub("", text)
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def _printed_number(text: str) -> Optional[int]:
+    """The page number printed in a page's header or footer, if any."""
+    lines = _lines(text)
+    for ln in lines[-2:] + lines[:2]:
+        m = re.fullmatch(r"(?:page\s+)?[-–]?\s*(\d{1,4})\s*[-–]?", ln, re.IGNORECASE)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def _top_vote(votes: dict[int, int], minimum: int) -> Optional[int]:
+    if not votes:
+        return None
+    offset, count = max(votes.items(), key=lambda kv: kv[1])
+    return offset if count >= minimum and offset >= 0 else None
+
+
+def detect_offset(units: list[dict], entries: list[Entry], page_labels: Optional[list[str]] = None,
+                  skip: int = 0) -> Optional[int]:
+    """How many PDF pages come before printed page 1 (pdf_page = printed_page + offset).
+
+    Tries, in order: the PDF's own page labels, page numbers printed in headers/footers,
+    and finding each contents heading near its printed page. None if nothing agrees.
+    """
+    if page_labels:
+        votes: dict[int, int] = {}
+        for i, label in enumerate(page_labels, start=1):
+            if label.isdigit():
+                votes[i - int(label)] = votes.get(i - int(label), 0) + 1
+        found = _top_vote(votes, minimum=3)
+        if found is not None:
+            return found
+
+    votes = {}
+    for u in units[skip:]:
+        n = _printed_number(u["text"])
+        if n is not None and n <= len(units):
+            votes[u["number"] - n] = votes.get(u["number"] - n, 0) + 1
+    found = _top_vote(votes, minimum=3)
+    if found is not None:
+        return found
+
+    votes = {}
+    for e in entries:
+        if not e.printed_page:
+            continue
+        target = _norm(e.title)
+        if len(target) < 4:
+            continue
+        for d in range(0, 61):
+            idx = e.printed_page + d - 1
+            if idx >= len(units):
+                break
+            if idx < skip:
+                continue
+            head = _norm(" ".join(_lines(units[idx]["text"])[:6]))
+            if target in head:
+                votes[d] = votes.get(d, 0) + 1
+                break
+    return _top_vote(votes, minimum=2)
 
 
 def build_sections(entries: list[Entry], page_count: int) -> list[Section]:
