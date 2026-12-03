@@ -1,4 +1,5 @@
 """All calls to Claude live here, so prompts and models are easy to find and change."""
+import json
 import os
 import re
 from typing import Optional
@@ -45,14 +46,27 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
-def _ask(model: str, system: str, prompt: str, effort: str) -> str:
+def ask_json(system: str, prompt: str, schema: dict, effort: str = "low") -> dict:
+    """Ask for JSON that matches `schema` (guaranteed by structured outputs)."""
+    text = _ask(SUMMARY_MODEL, system, prompt, effort,
+                output_format={"type": "json_schema", "schema": schema})
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise AIError("The AI returned an unreadable answer. Try again.") from exc
+
+
+def _ask(model: str, system: str, prompt: str, effort: str, output_format: Optional[dict] = None) -> str:
+    output_config: dict = {"effort": effort}
+    if output_format:
+        output_config["format"] = output_format
     try:
         response = _get_client().beta.messages.create(
             model=model,
             max_tokens=16000,
             system=system,
             messages=[{"role": "user", "content": prompt}],
-            output_config={"effort": effort},
+            output_config=output_config,
             # If a safety classifier declines, the API retries on a fallback model.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
