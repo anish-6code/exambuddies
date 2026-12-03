@@ -47,11 +47,58 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function uploadDocument(file: File, docType: DocType): Promise<DocumentInfo> {
+export function uploadDocument(file: File, docType: DocType, examId?: number): Promise<DocumentInfo> {
   const form = new FormData();
   form.append("file", file);
   form.append("doc_type", docType);
+  if (examId !== undefined) form.append("exam_id", String(examId));
   return request<DocumentInfo>("/documents", { method: "POST", body: form });
+}
+
+// ---------- Exams and topics ----------
+
+export interface Exam {
+  id: number;
+  name: string;
+  subject: string;
+  exam_date: string | null;
+  created_at: string;
+}
+
+export interface Topic {
+  id: number;
+  exam_id: number;
+  title: string;
+  unit: string;
+  status: string;
+}
+
+export interface ExamDetail {
+  exam: Exam;
+  topics: Topic[];
+  documents: DocumentInfo[];
+}
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const listExams = () => request<Exam[]>("/exams");
+export const getExam = (id: number) => request<ExamDetail>(`/exams/${id}`);
+export const createExam = (body: { name: string; subject?: string; exam_date?: string | null; topics_text?: string }) =>
+  request<Exam>("/exams", json(body));
+export const deleteExam = (id: number) => request<{ deleted: number }>(`/exams/${id}`, { method: "DELETE" });
+export const addTopics = (examId: number, text: string) => request<Topic[]>(`/exams/${examId}/topics`, json({ text }));
+export const deleteTopic = (id: number) => request<{ deleted: number }>(`/topics/${id}`, { method: "DELETE" });
+
+export function daysUntil(isoDate: string | null): number | null {
+  if (!isoDate) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(`${isoDate}T00:00:00`);
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }
 
 export function createSummary(
