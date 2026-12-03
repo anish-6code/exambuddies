@@ -8,16 +8,19 @@ import {
   daysUntil,
   deleteTopic,
   getExam,
+  getMappings,
+  mapTopics,
   uploadDocument,
   type ExamDetail,
-  type Topic,
+  type MappingRow,
 } from "@/lib/api";
+import TopicRow from "./TopicRow";
 
-function groupByUnit(topics: Topic[]): [string, Topic[]][] {
-  const groups = new Map<string, Topic[]>();
-  for (const t of topics) {
-    const key = t.unit || "Topics";
-    groups.set(key, [...(groups.get(key) ?? []), t]);
+function groupByUnit(rows: MappingRow[]): [string, MappingRow[]][] {
+  const groups = new Map<string, MappingRow[]>();
+  for (const r of rows) {
+    const key = r.unit || "Topics";
+    groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.entries()];
 }
@@ -27,13 +30,35 @@ export default function ExamPage() {
   const examId = Number(id);
   const fileRef = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<ExamDetail | null>(null);
+  const [rows, setRows] = useState<MappingRow[]>([]);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [mapping, setMapping] = useState(false);
   const [newTopics, setNewTopics] = useState("");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    getExam(examId).then(setData).catch((e: Error) => setError(e.message));
+    Promise.all([getExam(examId), getMappings(examId)])
+      .then(([exam, m]) => {
+        setData(exam);
+        setRows(m.rows);
+      })
+      .catch((e: Error) => setError(e.message));
   }, [examId]);
+
+  async function handleMap(rebuild: boolean) {
+    setMapping(true);
+    setError(null);
+    try {
+      const res = await mapTopics(examId, rebuild);
+      setRows(res.rows);
+      setWarnings(res.warnings);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not find the topics.");
+    } finally {
+      setMapping(false);
+    }
+  }
 
   useEffect(load, [load]);
 
@@ -73,7 +98,8 @@ export default function ExamPage() {
   if (!data) return <p className="text-muted">Loading...</p>;
 
   const days = daysUntil(data.exam.exam_date);
-  const books = data.documents.filter((d) => d.kind === "pdf");
+  const books = data.documents.filter((d) => d.kind === "pdf" && d.status === "parsed");
+  const unmapped = rows.filter((r) => !r.mapping).length;
 
   return (
     <div className="space-y-8">
@@ -92,20 +118,45 @@ export default function ExamPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
-          <h2 className="font-semibold">Topics ({data.topics.length})</h2>
-          {data.topics.length === 0 && <p className="text-sm text-muted">No topics yet. Add some below.</p>}
-          {groupByUnit(data.topics).map(([unit, topics]) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Topics ({rows.length})</h2>
+            {books.length > 0 && rows.length > 0 && (
+              <div className="flex gap-2">
+                {unmapped > 0 && (
+                  <button onClick={() => handleMap(false)} disabled={mapping}
+                    className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-black hover:opacity-90 disabled:opacity-50">
+                    {mapping ? "Reading your book..." : `Find ${unmapped} topic${unmapped > 1 ? "s" : ""} in my book`}
+                  </button>
+                )}
+                {unmapped === 0 && (
+                  <button onClick={() => handleMap(true)} disabled={mapping}
+                    className="rounded-md border border-border px-3 py-1.5 text-sm hover:border-accent disabled:opacity-50">
+                    {mapping ? "Searching again..." : "Search again"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {books.length === 0 && rows.length > 0 && (
+            <p className="text-sm text-muted">Upload your textbook to find these topics in it.</p>
+          )}
+          {warnings.map((w) => (
+            <p key={w} className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">{w}</p>
+          ))}
+          {rows.length === 0 && <p className="text-sm text-muted">No topics yet. Add some below.</p>}
+          {groupByUnit(rows).map(([unit, unitRows]) => (
             <div key={unit}>
               <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">{unit}</h3>
               <ul className="divide-y divide-border">
-                {topics.map((t) => (
-                  <li key={t.id} className="group flex items-center justify-between py-2">
-                    <span>{t.title}</span>
-                    <button onClick={() => handleDelete(t.id)} aria-label={`Delete ${t.title}`}
-                      className="text-sm text-muted opacity-0 hover:text-red-300 group-hover:opacity-100 focus:opacity-100">
-                      Remove
-                    </button>
-                  </li>
+                {unitRows.map((r) => (
+                  <TopicRow
+                    key={`${r.topic_id}-${r.mapping?.id ?? "none"}-${r.printed_start}-${r.printed_end}`}
+                    examId={examId}
+                    row={r}
+                    books={books}
+                    onChange={(updated) => setRows((all) => all.map((x) => (x.topic_id === updated.topic_id ? updated : x)))}
+                    onDelete={() => handleDelete(r.topic_id)}
+                  />
                 ))}
               </ul>
             </div>

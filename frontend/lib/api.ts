@@ -93,6 +93,48 @@ export const deleteExam = (id: number) => request<{ deleted: number }>(`/exams/$
 export const addTopics = (examId: number, text: string) => request<Topic[]>(`/exams/${examId}/topics`, json({ text }));
 export const deleteTopic = (id: number) => request<{ deleted: number }>(`/topics/${id}`, { method: "DELETE" });
 
+// ---------- Topic -> book pages ----------
+
+export interface TopicMapping {
+  id: number;
+  topic_id: number;
+  document_id: number;
+  pdf_start: number;
+  pdf_end: number;
+  confidence: number;
+  method: "title" | "ai" | "search" | "manual";
+  confirmed: boolean;
+}
+
+export interface MappingRow {
+  topic_id: number;
+  topic_title: string;
+  unit: string;
+  mapping: TopicMapping | null;
+  document_name: string | null;
+  section_title: string | null;
+  printed_start: number | null;
+  printed_end: number | null;
+}
+
+export interface MappingsResponse {
+  rows: MappingRow[];
+  warnings: string[];
+}
+
+export const getMappings = (examId: number) => request<MappingsResponse>(`/exams/${examId}/mappings`);
+export const mapTopics = (examId: number, rebuild = false) =>
+  request<MappingsResponse>(`/exams/${examId}/map-topics${rebuild ? "?rebuild=true" : ""}`, { method: "POST" });
+export const updateMapping = (
+  topicId: number,
+  body: { document_id?: number; printed_start?: number; printed_end?: number; confirmed?: boolean },
+) =>
+  request<MappingRow>(`/topics/${topicId}/mapping`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
 export function daysUntil(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const today = new Date();
