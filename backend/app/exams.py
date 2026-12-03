@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
-from .db import Document, Exam, Topic, get_session
+from .db import Document, Exam, Topic, TopicMapping, get_session
 
 router = APIRouter()
 
@@ -71,6 +71,13 @@ class ExamDetail(BaseModel):
     documents: list[Document]
 
 
+def _delete_topic_data(session: Session, topic_id: int) -> None:
+    """Remove everything that belongs to a topic (its page mapping, explanations, ...)."""
+    for m in session.exec(select(TopicMapping).where(TopicMapping.topic_id == topic_id)):
+        session.delete(m)
+    session.flush()
+
+
 def get_exam_or_404(session: Session, exam_id: int) -> Exam:
     exam = session.get(Exam, exam_id)
     if not exam:
@@ -123,6 +130,7 @@ def get_exam(exam_id: int, session: Session = Depends(get_session)):
 def delete_exam(exam_id: int, session: Session = Depends(get_session)):
     exam = get_exam_or_404(session, exam_id)
     for t in session.exec(select(Topic).where(Topic.exam_id == exam_id)):
+        _delete_topic_data(session, t.id)
         session.delete(t)
     for d in session.exec(select(Document).where(Document.exam_id == exam_id)):
         d.exam_id = None  # keep the file and its summaries
@@ -142,6 +150,7 @@ def delete_topic(topic_id: int, session: Session = Depends(get_session)):
     topic = session.get(Topic, topic_id)
     if not topic:
         raise HTTPException(404, "Topic not found.")
+    _delete_topic_data(session, topic_id)
     session.delete(topic)
     session.commit()
     return {"deleted": topic_id}

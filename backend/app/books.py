@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, delete, select
 
-from . import ai, toc
-from .db import Document, TocEntry, get_session
+from . import ai, mapping, toc
+from .db import Document, TocEntry, Topic, TopicMapping, get_session
+from .exams import get_exam_or_404
 from .parsing import load_units
 
 router = APIRouter()
@@ -74,6 +75,93 @@ def _get_book(session: Session, doc_id: int) -> Document:
     if doc.status != "parsed":
         raise HTTPException(409, doc.error or "Document is not parsed.")
     return doc
+
+
+class MappingRow(BaseModel):
+    topic_id: int
+    topic_title: str
+    unit: str
+    mapping: Optional[TopicMapping]
+    document_name: Optional[str] = None
+    section_title: Optional[str] = None
+    printed_start: Optional[int] = None
+    printed_end: Optional[int] = None
+
+
+class MappingsResponse(BaseModel):
+    rows: list[MappingRow]
+    warnings: list[str] = []
+
+
+def _rows(session: Session, exam_id: int) -> list[MappingRow]:
+    topics = session.exec(select(Topic).where(Topic.exam_id == exam_id).order_by(Topic.id)).all()
+    rows = []
+    for t in topics:
+        m = session.exec(select(TopicMapping).where(TopicMapping.topic_id == t.id)).first()
+        row = MappingRow(topic_id=t.id, topic_title=t.title, unit=t.unit, mapping=m)
+        if m:
+            doc = session.get(Document, m.document_id)
+            entry = session.get(TocEntry, m.toc_entry_id) if m.toc_entry_id else None
+            row.document_name = doc.filename if doc else None
+            row.section_title = entry.title if entry else None
+            offset = doc.page_offset if doc else 0
+            row.printed_start = max(1, m.pdf_start - offset)
+            row.printed_end = max(1, m.pdf_end - offset)
+        rows.append(row)
+    return rows
+
+
+@router.get("/exams/{exam_id}/mappings", response_model=MappingsResponse)
+def get_mappings(exam_id: int, session: Session = Depends(get_session)):
+    get_exam_or_404(session, exam_id)
+    return MappingsResponse(rows=_rows(session, exam_id))
+
+
+@router.post("/exams/{exam_id}/map-topics", response_model=MappingsResponse)
+def map_exam_topics(exam_id: int, rebuild: bool = False, session: Session = Depends(get_session)):
+    exam = get_exam_or_404(session, exam_id)
+    docs = session.exec(select(Document).where(
+        Document.exam_id == exam_id, Document.kind == "pdf", Document.status == "parsed")).all()
+    if not docs:
+        raise HTTPException(409, "Upload a textbook PDF for this exam first.")
+
+    topics = session.exec(select(Topic).where(Topic.exam_id == exam_id).order_by(Topic.id)).all()
+    existing = {m.topic_id: m for m in session.exec(
+        select(TopicMapping).where(TopicMapping.topic_id.in_([t.id for t in topics])))}
+    # Never overwrite a mapping the student confirmed or edited.
+    todo = [t for t in topics if t.id not in existing or (rebuild and not existing[t.id].confirmed)]
+    if not todo:
+        return MappingsResponse(rows=_rows(session, exam_id))
+
+    books, warnings = [], []
+    for doc in docs:
+        try:
+            entries = read_toc(session, doc)
+        except ai.AIError as exc:
+            entries = []
+            warnings.append(f"{doc.filename}: could not read the contents page ({exc}).")
+        units = load_units(doc.stored_path)
+        contents = toc.find_contents_pages(units)
+        skip = contents[-1] if contents else 0
+        books.append((doc, entries, [u["text"] for u in units], skip))
+
+    matches, more = mapping.map_topics(todo, books, exam.subject)
+    warnings += more
+    for t in todo:
+        old = existing.get(t.id)
+        if old:
+            session.delete(old)
+            session.flush()
+        m = matches.get(t.id)
+        if m:
+            session.add(TopicMapping(topic_id=t.id, document_id=m.document_id, toc_entry_id=m.toc_entry_id,
+                                     pdf_start=m.pdf_start, pdf_end=m.pdf_end, confidence=m.confidence,
+                                     method=m.method))
+    session.commit()
+    missing = [t.title for t in todo if t.id not in matches]
+    if missing:
+        warnings.append(f"Not found in your books: {', '.join(missing)}. Set their pages by hand.")
+    return MappingsResponse(rows=_rows(session, exam_id), warnings=warnings)
 
 
 @router.get("/documents/{doc_id}/toc", response_model=TocResponse)

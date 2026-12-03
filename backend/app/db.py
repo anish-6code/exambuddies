@@ -54,6 +54,20 @@ class TocEntry(SQLModel, table=True):
     pdf_end: int
 
 
+class TopicMapping(SQLModel, table=True):
+    """Where a topic is in a book: a PDF page range, and how it was found."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="topic.id", index=True, unique=True)
+    document_id: int = Field(foreign_key="document.id", index=True)
+    toc_entry_id: Optional[int] = Field(default=None, foreign_key="tocentry.id")
+    pdf_start: int
+    pdf_end: int
+    confidence: float = 0.0  # 0..1
+    method: str  # title | ai | search | manual
+    confirmed: bool = False
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class Summary(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     document_id: int = Field(foreign_key="document.id", index=True)
