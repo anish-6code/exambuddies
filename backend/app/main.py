@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 from . import ai
 from .config import FRONTEND_ORIGIN, MAX_UPLOAD_MB, UPLOAD_DIR
 from .db import Document, Exam, Summary, get_session, init_db
+from .books import router as books_router
 from .exams import router as exams_router
 from .parsing import load_units, parse_and_cache, total_chars
 
@@ -27,6 +28,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="ExamBuddies API", version="0.1.0", lifespan=lifespan)
 
 app.include_router(exams_router)
+app.include_router(books_router)
 
 app.add_middleware(
     CORSMiddleware,

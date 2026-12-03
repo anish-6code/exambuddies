@@ -37,7 +37,21 @@ class Document(SQLModel, table=True):
     pages: int = 0
     status: str = "uploaded"  # uploaded | parsed | failed
     error: Optional[str] = None
+    toc_source: Optional[str] = None  # bookmarks | contents | none (set once the index is read)
+    page_offset: int = 0  # pdf_page = printed_page + page_offset
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class TocEntry(SQLModel, table=True):
+    """One heading from the book's table of contents, with its real PDF page range."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    document_id: int = Field(foreign_key="document.id", index=True)
+    position: int  # order in the contents
+    title: str
+    level: int = 1  # 1 = chapter, 2 = section, ...
+    printed_page: Optional[int] = None
+    pdf_start: int
+    pdf_end: int
 
 
 class Summary(SQLModel, table=True):
