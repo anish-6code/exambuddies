@@ -135,6 +135,67 @@ export const updateMapping = (
     body: JSON.stringify(body),
   });
 
+// ---------- Study ----------
+
+export type Depth = "quick" | "standard" | "deep";
+
+export interface StudyInfo {
+  topic: Topic;
+  exam: Exam;
+  mapping: TopicMapping | null;
+  document: DocumentInfo | null;
+  printed_start: number | null;
+  printed_end: number | null;
+}
+
+export interface BookPage {
+  printed: number;
+  pdf_page: number;
+  text: string;
+}
+
+export const getStudyInfo = (topicId: number) => request<StudyInfo>(`/topics/${topicId}/study`);
+export const getBookPage = (docId: number, printed: number) =>
+  request<BookPage>(`/documents/${docId}/page?printed=${printed}`);
+
+/** Streams the explanation, calling onText with the full text so far. Returns the final text. */
+export async function streamExplanation(
+  topicId: number,
+  depth: Depth,
+  onText: (textSoFar: string) => void,
+  signal?: AbortSignal,
+): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/topics/${topicId}/explanation?depth=${depth}`, { signal });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    throw new Error("Can't reach the ExamBuddies server. Is the backend running on port 8000?");
+  }
+  if (!res.ok || !res.body) {
+    let message = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") message = body.detail;
+    } catch {
+      /* keep default */
+    }
+    throw new Error(message);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    onText(text);
+  }
+  text += decoder.decode();
+  onText(text);
+  return text;
+}
+
 export function daysUntil(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const today = new Date();

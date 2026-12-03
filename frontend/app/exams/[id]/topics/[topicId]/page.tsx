@@ -1,0 +1,172 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import {
+  getBookPage,
+  getStudyInfo,
+  streamExplanation,
+  type BookPage,
+  type Depth,
+  type StudyInfo,
+} from "@/lib/api";
+
+const DEPTHS: { value: Depth; label: string; hint: string }[] = [
+  { value: "quick", label: "Quick", hint: "5-minute read" },
+  { value: "standard", label: "Standard", hint: "All key ideas" },
+  { value: "deep", label: "Deep", hint: "Everything in the pages" },
+];
+
+/** Turn "(p. 112)" and "(pp. 112-114)" into links the page viewer understands. */
+function linkCitations(markdown: string): string {
+  return markdown.replace(/\((pp?)\.\s*(\d+)(?:\s*[-–]\s*(\d+))?\)/g, (_m, _p, a: string, b?: string) =>
+    b ? `([pp. ${a}–${b}](#page-${a}))` : `([p. ${a}](#page-${a}))`,
+  );
+}
+
+export default function StudyPage() {
+  const { id, topicId } = useParams<{ id: string; topicId: string }>();
+  const [info, setInfo] = useState<StudyInfo | null>(null);
+  const [depth, setDepth] = useState<Depth>("standard");
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState<"idle" | "streaming" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState<BookPage | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    getStudyInfo(Number(topicId)).then(setInfo).catch((e: Error) => setError(e.message));
+    return () => abortRef.current?.abort();
+  }, [topicId]);
+
+  async function explain() {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setText("");
+    setError(null);
+    setStatus("streaming");
+    try {
+      await streamExplanation(Number(topicId), depth, setText, controller.signal);
+      setStatus("done");
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      setError(e instanceof Error ? e.message : "Could not explain this topic.");
+      setStatus("idle");
+    }
+  }
+
+  async function openPage(printed: number) {
+    if (!info?.document) return;
+    setPageError(null);
+    try {
+      setPage(await getBookPage(info.document.id, printed));
+    } catch (e) {
+      setPageError(e instanceof Error ? e.message : "Could not open that page.");
+    }
+  }
+
+  if (error && !info) return <p className="text-red-300">{error}</p>;
+  if (!info) return <p className="text-muted">Loading...</p>;
+
+  const pages =
+    info.printed_start !== null && info.printed_end !== null
+      ? Array.from({ length: info.printed_end - info.printed_start + 1 }, (_, i) => info.printed_start! + i)
+      : [];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href={`/exams/${id}`} className="text-sm text-muted hover:text-foreground">&larr; {info.exam.name}</Link>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{info.topic.title}</h1>
+        <p className="text-muted">
+          {info.document
+            ? `${info.document.filename} · pages ${info.printed_start}–${info.printed_end}`
+            : "This topic has no pages yet. Set them on the exam page."}
+        </p>
+      </div>
+
+      {info.mapping && (
+        <div className="flex flex-wrap items-center gap-2">
+          {DEPTHS.map((d) => (
+            <button key={d.value} onClick={() => setDepth(d.value)}
+              className={`rounded-lg border px-3 py-1.5 text-left text-sm ${
+                depth === d.value ? "border-accent bg-accent/15" : "border-border text-muted hover:text-foreground"
+              }`}>
+              <span className="font-medium">{d.label}</span> <span className="text-xs text-muted">· {d.hint}</span>
+            </button>
+          ))}
+          <button onClick={explain} disabled={status === "streaming"}
+            className="rounded-lg bg-accent px-4 py-2 font-medium text-black hover:opacity-90 disabled:opacity-50">
+            {status === "streaming" ? "Explaining..." : text ? "Explain again" : "Explain this topic"}
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <article className="min-h-[300px] rounded-xl border border-border bg-surface p-5">
+          {text ? (
+            <div className="prose-summary">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  a: ({ href, children }) =>
+                    href?.startsWith("#page-") ? (
+                      <button onClick={() => openPage(Number(href.slice(6)))}
+                        className="rounded bg-accent/15 px-1 text-accent hover:bg-accent/25">
+                        {children}
+                      </button>
+                    ) : (
+                      <a href={href} target="_blank" rel="noreferrer" className="text-accent underline">{children}</a>
+                    ),
+                }}
+              >
+                {linkCitations(text)}
+              </ReactMarkdown>
+              {status === "streaming" && <span className="inline-block h-4 w-2 animate-pulse bg-accent align-middle" />}
+            </div>
+          ) : (
+            <div className="flex h-full min-h-[260px] items-center justify-center text-center text-muted">
+              {status === "streaming"
+                ? "Reading your book pages..."
+                : "Choose a depth and press Explain. Page numbers in the explanation open that page of your book."}
+            </div>
+          )}
+        </article>
+
+        <aside className="space-y-3 rounded-xl border border-border bg-surface p-5">
+          <h2 className="font-semibold">Your book</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {pages.map((n) => (
+              <button key={n} onClick={() => openPage(n)}
+                className={`rounded-md border px-2 py-0.5 text-sm ${
+                  page?.printed === n ? "border-accent bg-accent/15" : "border-border text-muted hover:text-foreground"
+                }`}>
+                p. {n}
+              </button>
+            ))}
+          </div>
+          {pageError && <p className="text-sm text-red-300">{pageError}</p>}
+          {page ? (
+            <div>
+              <div className="mb-2 text-xs text-muted">Page {page.printed} (PDF page {page.pdf_page})</div>
+              <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg bg-background p-3 font-sans text-sm leading-relaxed">
+                {page.text || "(No text on this page)"}
+              </pre>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Pick a page to read it here.</p>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
