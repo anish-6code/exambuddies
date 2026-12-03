@@ -73,3 +73,23 @@ def test_error_mid_stream_is_shown(client, mapped_topic, monkeypatch):
     monkeypatch.setattr(ai, "explain_stream", broken)
     r = client.get(f"/topics/{mapped_topic['topic_id']}/explanation")
     assert r.text.startswith("Partial ") and "stopped while writing" in r.text
+
+
+def test_explanation_cache(client, mapped_topic, fake_stream):
+    tid = mapped_topic["topic_id"]
+    first = client.get(f"/topics/{tid}/explanation", params={"depth": "standard"})
+    assert "X-ExamBuddies-Cache" not in first.headers
+
+    second = client.get(f"/topics/{tid}/explanation", params={"depth": "standard"})
+    assert second.headers["X-ExamBuddies-Cache"] == "hit" and second.text == first.text
+    assert len(fake_stream) == 1  # no second AI call
+
+    saved = client.get(f"/topics/{tid}/study").json()["saved_explanation"]
+    assert saved["depth"] == "standard" and saved["content"] == first.text
+
+    client.get(f"/topics/{tid}/explanation", params={"depth": "standard", "fresh": "true"})
+    assert len(fake_stream) == 2
+
+    # changing the pages means the old explanation no longer applies
+    client.put(f"/topics/{tid}/mapping", json={"printed_start": 12, "printed_end": 12})
+    assert client.get(f"/topics/{tid}/study").json()["saved_explanation"] is None

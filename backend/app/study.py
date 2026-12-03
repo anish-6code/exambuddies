@@ -22,6 +22,7 @@ class StudyInfo(BaseModel):
     document: Optional[Document]
     printed_start: Optional[int] = None
     printed_end: Optional[int] = None
+    saved_explanation: Optional[Explanation] = None  # latest one for the current pages
 
 
 def _load(session: Session, topic_id: int) -> tuple[Topic, Exam, Optional[TopicMapping], Optional[Document]]:
@@ -41,6 +42,7 @@ def study_info(topic_id: int, session: Session = Depends(get_session)):
     if m and doc:
         info.printed_start = max(1, m.pdf_start - doc.page_offset)
         info.printed_end = max(1, m.pdf_end - doc.page_offset)
+        info.saved_explanation = _cached(session, topic.id, doc.id, m.pdf_start, m.pdf_end)
     return info
 
 
@@ -57,10 +59,25 @@ def book_page(doc_id: int, printed: int, session: Session = Depends(get_session)
     return {"printed": printed, "pdf_page": pdf_page, "text": units[pdf_page - 1]["text"]}
 
 
+def _cached(session: Session, topic_id: int, document_id: int, pdf_start: int, pdf_end: int,
+            depth: Optional[str] = None) -> Optional[Explanation]:
+    """The saved explanation for exactly these pages (and depth, if given), newest first."""
+    q = select(Explanation).where(
+        Explanation.topic_id == topic_id, Explanation.document_id == document_id,
+        Explanation.pdf_start == pdf_start, Explanation.pdf_end == pdf_end,
+    )
+    if depth:
+        q = q.where(Explanation.depth == depth)
+    return session.exec(q.order_by(Explanation.id.desc())).first()
+
+
 @router.get("/topics/{topic_id}/explanation")
 def explanation(topic_id: int, depth: Literal["quick", "standard", "deep"] = "standard",
-                session: Session = Depends(get_session)):
-    """Stream an explanation of the topic from its mapped pages (plain text / Markdown)."""
+                fresh: bool = False, session: Session = Depends(get_session)):
+    """Stream an explanation of the topic from its mapped pages (plain text / Markdown).
+
+    A saved explanation for the same pages and depth is returned instantly unless fresh=true.
+    """
     topic, exam, m, doc = _load(session, topic_id)
     if not m or not doc:
         raise HTTPException(409, "Set this topic's pages first.")
@@ -79,6 +96,10 @@ def explanation(topic_id: int, depth: Literal["quick", "standard", "deep"] = "st
         raise HTTPException(502, str(exc)) from exc
 
     key = dict(topic_id=topic.id, document_id=doc.id, pdf_start=m.pdf_start, pdf_end=m.pdf_end, depth=depth)
+    cached = _cached(session, **key)
+    if cached and not fresh:
+        return StreamingResponse(iter([cached.content]), media_type="text/plain; charset=utf-8",
+                                 headers={"X-ExamBuddies-Cache": "hit"})
     title, subject = topic.title, exam.subject if exam else ""
 
     def generate():
@@ -91,6 +112,9 @@ def explanation(topic_id: int, depth: Literal["quick", "standard", "deep"] = "st
             yield f"\n\n> **ExamBuddies:** {exc}"
             return
         with Session(engine) as s:
+            old = _cached(s, **key)
+            if old:
+                s.delete(old)  # keep only the newest explanation per depth
             s.add(Explanation(content="".join(parts), **key))
             s.commit()
 

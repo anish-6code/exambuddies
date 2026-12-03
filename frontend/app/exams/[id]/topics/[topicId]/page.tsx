@@ -39,11 +39,20 @@ export default function StudyPage() {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    getStudyInfo(Number(topicId)).then(setInfo).catch((e: Error) => setError(e.message));
+    getStudyInfo(Number(topicId))
+      .then((data) => {
+        setInfo(data);
+        if (data.saved_explanation) {
+          setText(data.saved_explanation.content);
+          setDepth(data.saved_explanation.depth);
+          setStatus("done");
+        }
+      })
+      .catch((e: Error) => setError(e.message));
     return () => abortRef.current?.abort();
   }, [topicId]);
 
-  async function explain() {
+  async function explain(fresh: boolean) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -51,7 +60,7 @@ export default function StudyPage() {
     setError(null);
     setStatus("streaming");
     try {
-      await streamExplanation(Number(topicId), depth, setText, controller.signal);
+      await streamExplanation(Number(topicId), depth, setText, { fresh, signal: controller.signal });
       setStatus("done");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
@@ -100,10 +109,16 @@ export default function StudyPage() {
               <span className="font-medium">{d.label}</span> <span className="text-xs text-muted">· {d.hint}</span>
             </button>
           ))}
-          <button onClick={explain} disabled={status === "streaming"}
+          <button onClick={() => explain(false)} disabled={status === "streaming"}
             className="rounded-lg bg-accent px-4 py-2 font-medium text-black hover:opacity-90 disabled:opacity-50">
-            {status === "streaming" ? "Explaining..." : text ? "Explain again" : "Explain this topic"}
+            {status === "streaming" ? "Explaining..." : "Explain this topic"}
           </button>
+          {status === "done" && (
+            <button onClick={() => explain(true)}
+              className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-foreground">
+              Write a new explanation
+            </button>
+          )}
         </div>
       )}
 

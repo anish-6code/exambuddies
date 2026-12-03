@@ -146,6 +146,7 @@ export interface StudyInfo {
   document: DocumentInfo | null;
   printed_start: number | null;
   printed_end: number | null;
+  saved_explanation: { depth: Depth; content: string; created_at: string } | null;
 }
 
 export interface BookPage {
@@ -163,11 +164,13 @@ export async function streamExplanation(
   topicId: number,
   depth: Depth,
   onText: (textSoFar: string) => void,
-  signal?: AbortSignal,
+  options: { fresh?: boolean; signal?: AbortSignal } = {},
 ): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}/topics/${topicId}/explanation?depth=${depth}`, { signal });
+    res = await fetch(`${API_BASE}/topics/${topicId}/explanation?depth=${depth}${options.fresh ? "&fresh=true" : ""}`, {
+      signal: options.signal,
+    });
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
     throw new Error("Can't reach the ExamBuddies server. Is the backend running on port 8000?");
