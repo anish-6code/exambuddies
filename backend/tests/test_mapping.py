@@ -69,3 +69,34 @@ def test_deleting_topic_removes_mapping(client, exam_with_book, monkeypatch):
     norm = by_title(rows)["Normalization"]
     assert client.delete(f"/topics/{norm['topic_id']}").status_code == 200
     assert client.delete(f"/exams/{exam_with_book['id']}").status_code == 200
+
+
+def test_edit_and_confirm_mapping(client, exam_with_book, monkeypatch):
+    monkeypatch.setattr(ai, "ask_json", lambda *a, **k: {"matches": []})
+    data = client.post(f"/exams/{exam_with_book['id']}/map-topics").json()
+    rows = by_title(data["rows"])
+    norm = rows["Normalization"]
+
+    # confirm only
+    r = client.put(f"/topics/{norm['topic_id']}/mapping", json={"confirmed": True}).json()
+    assert r["mapping"]["confirmed"] and r["mapping"]["method"] == "title"
+
+    # change pages (printed numbers): 12-13 -> PDF 15-16
+    r = client.put(f"/topics/{norm['topic_id']}/mapping", json={"printed_start": 12, "printed_end": 13}).json()
+    assert (r["mapping"]["pdf_start"], r["mapping"]["pdf_end"]) == (15, 16) and r["mapping"]["method"] == "manual"
+
+    # bad ranges
+    assert client.put(f"/topics/{norm['topic_id']}/mapping", json={"printed_start": 14, "printed_end": 2}).status_code == 422
+    assert client.put(f"/topics/{norm['topic_id']}/mapping", json={"printed_end": 500}).status_code == 422
+
+    # set pages for a topic that wasn't found
+    q = rows["Quantum computing"]
+    doc_id = client.get(f"/exams/{exam_with_book['id']}").json()["documents"][0]["id"]
+    assert client.put(f"/topics/{q['topic_id']}/mapping", json={"printed_start": 1}).status_code == 422
+    r = client.put(f"/topics/{q['topic_id']}/mapping",
+                   json={"document_id": doc_id, "printed_start": 1, "printed_end": 2}).json()
+    assert r["mapping"]["pdf_start"] == 4
+
+    # re-running the mapping keeps what the student confirmed
+    again = by_title(client.post(f"/exams/{exam_with_book['id']}/map-topics?rebuild=true").json()["rows"])
+    assert again["Normalization"]["mapping"]["pdf_end"] == 16

@@ -4,10 +4,11 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from pydantic import Field as PField
 from sqlmodel import Session, delete, select
 
 from . import ai, mapping, toc
-from .db import Document, TocEntry, Topic, TopicMapping, get_session
+from .db import Document, TocEntry, Topic, TopicMapping, get_session, utcnow
 from .exams import get_exam_or_404
 from .parsing import load_units
 
@@ -162,6 +163,55 @@ def map_exam_topics(exam_id: int, rebuild: bool = False, session: Session = Depe
     if missing:
         warnings.append(f"Not found in your books: {', '.join(missing)}. Set their pages by hand.")
     return MappingsResponse(rows=_rows(session, exam_id), warnings=warnings)
+
+
+class MappingUpdate(BaseModel):
+    document_id: Optional[int] = None  # needed only when the topic has no mapping yet
+    printed_start: Optional[int] = PField(None, ge=1)
+    printed_end: Optional[int] = PField(None, ge=1)
+    confirmed: bool = True
+
+
+@router.put("/topics/{topic_id}/mapping", response_model=MappingRow)
+def update_mapping(topic_id: int, req: MappingUpdate, session: Session = Depends(get_session)):
+    """The student fixes or confirms where a topic is. Pages are the numbers printed in the book."""
+    topic = session.get(Topic, topic_id)
+    if not topic:
+        raise HTTPException(404, "Topic not found.")
+    m = session.exec(select(TopicMapping).where(TopicMapping.topic_id == topic_id)).first()
+
+    doc_id = req.document_id or (m.document_id if m else None)
+    if doc_id is None:
+        raise HTTPException(422, "Choose which book this topic is in.")
+    doc = session.get(Document, doc_id)
+    if not doc or doc.exam_id != topic.exam_id:
+        raise HTTPException(404, "That book is not part of this exam.")
+
+    pages_changed = req.printed_start is not None or req.printed_end is not None
+    if m is None and not pages_changed:
+        raise HTTPException(422, "Give the start and end pages.")
+    if pages_changed:
+        start = req.printed_start or (m.pdf_start - doc.page_offset)
+        end = req.printed_end or (m.pdf_end - doc.page_offset)
+        if end < start:
+            raise HTTPException(422, "The end page must be on or after the start page.")
+        pdf_start, pdf_end = start + doc.page_offset, end + doc.page_offset
+        if pdf_end > doc.pages:
+            raise HTTPException(422, f"The book only goes up to page {doc.pages - doc.page_offset}.")
+        if m is None or m.document_id != doc.id:
+            if m:
+                session.delete(m)
+                session.flush()
+            m = TopicMapping(topic_id=topic_id, document_id=doc.id, pdf_start=pdf_start, pdf_end=pdf_end,
+                             method="manual", confidence=1.0)
+        else:
+            m.pdf_start, m.pdf_end = pdf_start, pdf_end
+            m.method, m.confidence, m.toc_entry_id = "manual", 1.0, None
+    m.confirmed = req.confirmed
+    m.updated_at = utcnow()
+    session.add(m)
+    session.commit()
+    return next(r for r in _rows(session, topic.exam_id) if r.topic_id == topic_id)
 
 
 @router.get("/documents/{doc_id}/toc", response_model=TocResponse)
