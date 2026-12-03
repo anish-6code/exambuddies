@@ -2,8 +2,8 @@ import Link from "next/link";
 
 const features = [
   { title: "Smart summaries", body: "Upload a PPT or PDF and get notes at the length and style you want, including 2, 5 and 10-mark answers.", ready: true },
-  { title: "Topic finder", body: "Add your exam topics and textbook. ExamBuddies reads the index and finds the exact pages.", ready: false },
-  { title: "Explain from your book", body: "Clear explanations with page numbers, so you can check everything in your own textbook.", ready: false },
+  { title: "Topic finder", body: "Add your exam topics and textbook. ExamBuddies reads the index and finds the exact pages.", ready: true },
+  { title: "Explain from your book", body: "Clear explanations with page numbers, so you can check everything in your own textbook.", ready: true },
   { title: "Timer + recall quiz", body: "Focused study blocks, then conceptual questions that lock the topic into memory.", ready: false },
   { title: "Readiness meter", body: "See how ready you are for every unit, and which topics are still weak.", ready: false },
 ];
@@ -19,12 +19,14 @@ export default function Home() {
           Upload your slides and textbooks. ExamBuddies summarizes them, explains your exam topics, quizzes
           you, and shows how ready you are.
         </p>
-        <Link
-          href="/summarize"
-          className="inline-block rounded-lg bg-accent px-5 py-3 font-medium text-black hover:opacity-90"
-        >
-          Summarize a PPT or PDF
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/exams" className="inline-block rounded-lg bg-accent px-5 py-3 font-medium text-black hover:opacity-90">
+            Set up an exam
+          </Link>
+          <Link href="/summarize" className="inline-block rounded-lg border border-border px-5 py-3 font-medium hover:border-accent">
+            Summarize a PPT or PDF
+          </Link>
+        </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
