@@ -68,6 +68,18 @@ class TopicMapping(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class Explanation(SQLModel, table=True):
+    """A saved explanation of a topic from specific book pages."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="topic.id", index=True)
+    document_id: int = Field(foreign_key="document.id")
+    pdf_start: int
+    pdf_end: int
+    depth: str  # quick | standard | deep
+    content: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class Summary(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     document_id: int = Field(foreign_key="document.id", index=True)

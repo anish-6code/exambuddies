@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
-from .db import Document, Exam, Topic, TopicMapping, get_session
+from .db import Document, Exam, Explanation, Topic, TopicMapping, get_session
 
 router = APIRouter()
 
@@ -75,6 +75,8 @@ def _delete_topic_data(session: Session, topic_id: int) -> None:
     """Remove everything that belongs to a topic (its page mapping, explanations, ...)."""
     for m in session.exec(select(TopicMapping).where(TopicMapping.topic_id == topic_id)):
         session.delete(m)
+    for e in session.exec(select(Explanation).where(Explanation.topic_id == topic_id)):
+        session.delete(e)
     session.flush()
 
 

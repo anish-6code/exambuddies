@@ -88,6 +88,51 @@ def _ask(model: str, system: str, prompt: str, effort: str, output_format: Optio
     return text
 
 
+DEPTHS = {
+    "quick": "a 5-minute read of about 300 words: the core idea, key terms and one example",
+    "standard": "about 700 words covering every important idea in the material",
+    "deep": "a thorough explanation of everything in the material, as long as needed",
+}
+
+EXPLAIN_SYSTEM = (
+    "You are ExamBuddies, a patient tutor helping a student prepare for an exam from their own textbook. "
+    "Explain using ONLY the textbook pages given. Each page starts with a marker like [p. 112]; cite pages "
+    "in the text as (p. 112) after the facts that come from them, so the student can check the book. "
+    "If the pages don't cover something about the topic, say so plainly instead of filling the gap. "
+    "Write in Markdown with these sections: ## In one line, ## Explanation, ## Key terms, ## Example, "
+    "## Common mistakes. Use simple language and short paragraphs."
+)
+
+
+def ensure_ready() -> None:
+    """Raise AIError now (before a stream starts) if the API can't be used."""
+    _get_client()
+
+
+def explain_stream(topic: str, subject: str, pages: list[tuple[int, str]], depth: str):
+    """Yield the explanation text as it is written. pages = [(printed_page, text), ...]."""
+    material = "\n\n".join(f"[p. {n}]\n{text.strip()}" for n, text in pages if text.strip())
+    prompt = (f"Subject: {subject or 'not given'}\nTopic to explain: {topic}\nLength: {DEPTHS[depth]}.\n\n"
+              f"<textbook_pages>\n{material}\n</textbook_pages>")
+    try:
+        with _get_client().beta.messages.stream(
+            model=SUMMARY_MODEL,
+            max_tokens=64000,
+            system=EXPLAIN_SYSTEM,
+            messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": "medium"},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        ) as stream:
+            for text in stream.text_stream:
+                yield text
+            final = stream.get_final_message()
+    except anthropic.APIError as exc:
+        raise AIError("The AI stopped while writing the explanation. Try again.") from exc
+    if final.stop_reason == "refusal":
+        raise AIError("The AI declined to explain this content.")
+
+
 def word_count(text: str) -> int:
     return len(re.findall(r"\b[\w'-]+\b", text))
 
