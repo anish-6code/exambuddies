@@ -80,6 +80,16 @@ class Explanation(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class StudySession(SQLModel, table=True):
+    """One timed focus block on a topic."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="topic.id", index=True)
+    planned_minutes: int
+    started_at: datetime = Field(default_factory=utcnow)
+    ended_at: Optional[datetime] = None
+    minutes: int = 0  # actual focused minutes, set when it ends
+
+
 class Summary(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     document_id: int = Field(foreign_key="document.id", index=True)
