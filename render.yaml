@@ -1,0 +1,30 @@
+# Render blueprint for the ExamBuddies API (FastAPI).
+# The frontend deploys separately on Vercel; see README "Deploy".
+services:
+  - type: web
+    name: exambuddies-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    plan: starter # a persistent disk needs a paid plan; on free, data resets on each deploy
+    disk:
+      name: exambuddies-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      - key: ANTHROPIC_API_KEY
+        sync: false # set in the Render dashboard, never in git
+      - key: FRONTEND_ORIGIN
+        sync: false # your Vercel URL, e.g. https://exambuddies.vercel.app
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: DATABASE_URL
+        value: sqlite:////var/data/exambuddies.db
+      - key: SUMMARY_MODEL
+        value: claude-opus-5-5
+      - key: SLIDE_MODEL
+        value: claude-opus-5-5

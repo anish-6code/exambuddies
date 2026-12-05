@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from . import ai
-from .config import FRONTEND_ORIGIN, MAX_UPLOAD_MB, UPLOAD_DIR
+from .config import FRONTEND_ORIGINS, MAX_UPLOAD_MB, UPLOAD_DIR
 from .db import Document, Exam, Summary, get_session, init_db
 from .books import router as books_router
 from .exams import router as exams_router
@@ -40,9 +40,10 @@ app.include_router(progress_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_ORIGIN],
+    allow_origins=FRONTEND_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-ExamBuddies-Cache"],
 )
 
 
