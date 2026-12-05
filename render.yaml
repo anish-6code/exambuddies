@@ -1,18 +1,20 @@
-# Render blueprint for the ExamBuddies API (FastAPI).
+# Render blueprint for the ExamBuddies API (FastAPI), on Render's free plan.
 # The frontend deploys separately on Vercel; see README "Deploy".
+#
+# Free plan limits: the server sleeps after ~15 idle minutes (the next visit takes ~1 minute),
+# and its files are temporary, so the SQLite database and uploads are wiped whenever it
+# sleeps, restarts or redeploys. For data that stays, use plan: starter and add a disk:
+#   disk: { name: exambuddies-data, mountPath: /var/data, sizeGB: 1 }
+# with UPLOAD_DIR=/var/data/uploads and DATABASE_URL=sqlite:////var/data/exambuddies.db
 services:
   - type: web
     name: exambuddies-api
     runtime: python
+    plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    plan: starter # a persistent disk needs a paid plan; on free, data resets on each deploy
-    disk:
-      name: exambuddies-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.2
@@ -20,10 +22,6 @@ services:
         sync: false # set in the Render dashboard, never in git
       - key: FRONTEND_ORIGIN
         sync: false # your Vercel URL, e.g. https://exambuddies.vercel.app
-      - key: UPLOAD_DIR
-        value: /var/data/uploads
-      - key: DATABASE_URL
-        value: sqlite:////var/data/exambuddies.db
       - key: SUMMARY_MODEL
         value: claude-opus-5-5
       - key: SLIDE_MODEL

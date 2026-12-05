@@ -129,8 +129,10 @@ The API and the web app deploy separately. Both need your own accounts.
 1. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml`.
 2. Set `ANTHROPIC_API_KEY`, and set `FRONTEND_ORIGIN` to your Vercel URL
    (comma-separate several URLs, e.g. `https://exambuddies.vercel.app,http://localhost:3000`).
-3. The blueprint mounts a disk at `/var/data` for the SQLite database and uploads. Disks need a paid
-   instance; on the free plan, remove the `disk` block and expect data to reset on every deploy.
+3. The blueprint uses Render's **free plan**. The server sleeps after about 15 idle minutes (the next
+   visit takes about a minute), and its files are temporary: exams, uploaded books and quiz history
+   are wiped whenever it sleeps, restarts or redeploys. Good for a demo. To keep data, switch to
+   `plan: starter` with a disk (instructions are at the top of `render.yaml`).
 
 ### Web app on Vercel
 1. Import the repository and set **Root Directory** to `frontend`.
