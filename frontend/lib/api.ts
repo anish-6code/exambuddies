@@ -215,6 +215,39 @@ export const startSession = (topicId: number, plannedMinutes: number) =>
 export const endSession = (sessionId: number, focusedMinutes: number) =>
   request<StudySession>(`/sessions/${sessionId}/end`, json({ focused_minutes: focusedMinutes }));
 
+// ---------- Recall quiz ----------
+
+export interface QuizQuestion {
+  id: number;
+  kind: "concept" | "mcq";
+  question: string;
+  options: string[];
+  page: number | null;
+}
+
+export interface Quiz {
+  topic_id: number;
+  round: number;
+  questions: QuizQuestion[];
+}
+
+export interface Grade {
+  question_id: number;
+  score: number;
+  correct: boolean;
+  feedback: string;
+  correct_points: string[];
+  missing_points: string[];
+  model_answer: string;
+  answer_index: number;
+  page: number | null;
+}
+
+export const newQuiz = (topicId: number, counts: { concept?: number; mcq?: number } = {}) =>
+  request<Quiz>(`/topics/${topicId}/quiz`, json(counts));
+export const answerQuestion = (questionId: number, answer: string) =>
+  request<Grade>(`/questions/${questionId}/answer`, json({ answer }));
+
 export function daysUntil(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const today = new Date();

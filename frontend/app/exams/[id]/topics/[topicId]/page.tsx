@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import FocusTimer from "@/components/FocusTimer";
+import RecallCheck from "@/components/RecallCheck";
 import {
   getBookPage,
   getStudyInfo,
@@ -38,7 +39,7 @@ export default function StudyPage() {
   const [page, setPage] = useState<BookPage | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const [finishedMinutes, setFinishedMinutes] = useState<number | null>(null);
+  const [recall, setRecall] = useState<{ intro?: string; key: number } | null>(null);
 
   useEffect(() => {
     getStudyInfo(Number(topicId))
@@ -160,11 +161,20 @@ export default function StudyPage() {
         </article>
 
         <div className="space-y-6">
-        <FocusTimer topicId={Number(topicId)} onFinish={(mins) => setFinishedMinutes(mins)} />
-        {finishedMinutes !== null && (
-          <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-            Nice work: {finishedMinutes} focused minute{finishedMinutes === 1 ? "" : "s"} on this topic.
-          </p>
+        <FocusTimer topicId={Number(topicId)} onFinish={(mins) =>
+          info.mapping
+            ? setRecall({ key: Date.now(), intro: `${mins} focused minute${mins === 1 ? "" : "s"} done. Let's see what stuck.` })
+            : undefined} />
+        {info.mapping && !recall && (
+          <button onClick={() => setRecall({ key: Date.now() })}
+            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-left hover:border-accent">
+            <span className="font-medium">Quiz me on this topic</span>
+            <span className="block text-sm text-muted">5 questions from your book pages, graded with feedback.</span>
+          </button>
+        )}
+        {recall && (
+          <RecallCheck key={recall.key} topicId={Number(topicId)} intro={recall.intro}
+            onOpenPage={openPage} onClose={() => setRecall(null)} />
         )}
         <aside className="space-y-3 rounded-xl border border-border bg-surface p-5">
           <h2 className="font-semibold">Your book</h2>
