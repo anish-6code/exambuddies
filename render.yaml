@@ -1,11 +1,10 @@
 # Render blueprint for the ExamBuddies API (FastAPI), on Render's free plan.
 # The frontend deploys separately on Vercel; see README "Deploy".
 #
-# Free plan limits: the server sleeps after ~15 idle minutes (the next visit takes ~1 minute),
-# and its files are temporary, so the SQLite database and uploads are wiped whenever it
-# sleeps, restarts or redeploys. For data that stays, use plan: starter and add a disk:
-#   disk: { name: exambuddies-data, mountPath: /var/data, sizeGB: 1 }
-# with UPLOAD_DIR=/var/data/uploads and DATABASE_URL=sqlite:////var/data/exambuddies.db
+# Data lives in a free Neon Postgres database (DATABASE_URL), so it survives Render's free
+# server sleeping, restarting and redeploying. Uploaded files are never kept: only their text,
+# which is stored in the database.
+# The free server sleeps after ~15 idle minutes; the next visit takes about a minute.
 services:
   - type: web
     name: exambuddies-api
@@ -20,6 +19,8 @@ services:
         value: 3.13.2
       - key: ANTHROPIC_API_KEY
         sync: false # set in the Render dashboard, never in git
+      - key: DATABASE_URL
+        sync: false # your Neon connection string (postgresql://...neon.tech/neondb?sslmode=require)
       - key: FRONTEND_ORIGIN
         sync: false # your Vercel URL, e.g. https://exambuddies.vercel.app
       - key: SUMMARY_MODEL

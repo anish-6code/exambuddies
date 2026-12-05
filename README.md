@@ -52,8 +52,10 @@ finds the exact pages for your exam topics, explains them, quizzes you, and show
 backend/    FastAPI API (Python) - parsing, AI, database
 frontend/   Next.js web app (TypeScript + Tailwind)
 samples/    your test PPTs/books (git-ignored)
-uploads/    uploaded files (git-ignored)
 ```
+
+Uploaded files are not kept. Only their extracted text (and a PDF's bookmarks and page labels) is
+stored, in the database, so the app also runs on hosts whose disks are wiped on restart.
 
 ## Run it locally (Windows PowerShell)
 
@@ -94,6 +96,14 @@ cd backend
 The tests build small fake textbooks (with and without bookmarks, with front matter and printed
 page numbers) and replace the AI with canned answers, so they run without an API key.
 
+They use a temporary SQLite file. To run them against Postgres instead, point `TEST_DATABASE_URL`
+at an **empty test database** (its tables are dropped first, so never use your real one):
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@HOST/exambuddies_test"
+.venv\Scripts\python -m pytest -q
+```
+
 ## API
 
 | Method | Path | What it does |
@@ -123,16 +133,24 @@ page numbers) and replace the AI with canned answers, so they run without an API
 
 ## Deploy
 
-The API and the web app deploy separately. Both need your own accounts.
+Everything runs on free plans: the database on Neon, the API on Render and the web app on Vercel.
+Each needs your own account.
+
+### Database on Neon
+1. At neon.tech, create a project (Postgres 17, the region closest to you).
+2. Copy the **connection string** from the dashboard. It looks like
+   `postgresql://USER:PASSWORD@ep-xxxx.REGION.aws.neon.tech/neondb?sslmode=require`.
+   Keep it secret: it contains the password. The app creates its tables on first start.
+
+The free plan's 0.5 GB holds the text of many books (a 500-page textbook is a few MB).
 
 ### API on Render
 1. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml`.
-2. Set `ANTHROPIC_API_KEY`, and set `FRONTEND_ORIGIN` to your Vercel URL
+2. Set `ANTHROPIC_API_KEY`, set `DATABASE_URL` to the Neon connection string, and set
+   `FRONTEND_ORIGIN` to your Vercel URL
    (comma-separate several URLs, e.g. `https://exambuddies.vercel.app,http://localhost:3000`).
-3. The blueprint uses Render's **free plan**. The server sleeps after about 15 idle minutes (the next
-   visit takes about a minute), and its files are temporary: exams, uploaded books and quiz history
-   are wiped whenever it sleeps, restarts or redeploys. Good for a demo. To keep data, switch to
-   `plan: starter` with a disk (instructions are at the top of `render.yaml`).
+3. The free server sleeps after about 15 idle minutes, so the next visit takes about a minute.
+   Your data is safe in Neon.
 
 ### Web app on Vercel
 1. Import the repository and set **Root Directory** to `frontend`.
