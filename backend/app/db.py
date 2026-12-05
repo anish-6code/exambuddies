@@ -30,7 +30,7 @@ class Document(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     exam_id: Optional[int] = Field(default=None, foreign_key="exam.id", index=True)
     filename: str
-    stored_path: str
+    stored_path: str = ""  # only set for files uploaded before text moved into the database
     file_hash: str = Field(index=True)
     kind: str  # pptx | pdf
     doc_type: str = "notes"  # book | slides | notes | past_paper
@@ -39,6 +39,19 @@ class Document(SQLModel, table=True):
     error: Optional[str] = None
     toc_source: Optional[str] = None  # bookmarks | contents | none (set once the index is read)
     page_offset: int = 0  # pdf_page = printed_page + page_offset
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class DocumentContent(SQLModel, table=True):
+    """The extracted text and index of an uploaded file, shared by identical uploads.
+
+    Kept in the database (not on disk) so it survives hosts with temporary disks.
+    """
+    file_hash: str = Field(primary_key=True)
+    kind: str  # pptx | pdf
+    units_json: str  # [{"number", "title", "text"}, ...]
+    bookmarks_json: str = "[]"  # [[level, title, pdf_page], ...]
+    page_labels_json: str = "[]"
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -130,7 +143,23 @@ class Summary(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+def engine_url(url: str) -> str:
+    """Accept the postgres:// URLs that Neon and others hand out, using the psycopg 3 driver."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+def make_engine(url: str):
+    url = engine_url(url)
+    if url.startswith("sqlite"):
+        return create_engine(url, connect_args={"check_same_thread": False})
+    # Hosted Postgres (e.g. Neon) closes idle connections: test each one before use.
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300)
+
+
+engine = make_engine(DATABASE_URL)
 
 
 def init_db() -> None:

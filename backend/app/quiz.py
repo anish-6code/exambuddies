@@ -9,7 +9,7 @@ from sqlmodel import Session, func, select
 from . import ai
 from .db import Attempt, Question, get_session
 from .study import MAX_SOURCE_CHARS, _load
-from .parsing import load_units
+from .content import load_units
 from .progress import refresh_status
 
 router = APIRouter()
@@ -44,7 +44,7 @@ def topic_pages(session: Session, topic_id: int) -> tuple[str, str, list[tuple[i
     topic, exam, m, doc = _load(session, topic_id)
     if not m or not doc:
         raise HTTPException(409, "Set this topic's pages first.")
-    units = load_units(doc.stored_path)
+    units = load_units(session, doc)
     pages = [(n - doc.page_offset, units[n - 1]["text"]) for n in range(m.pdf_start, m.pdf_end + 1)]
     if sum(len(t) for _, t in pages) > MAX_SOURCE_CHARS:
         raise HTTPException(422, "This topic's pages are too long. Narrow them to about 40 pages.")

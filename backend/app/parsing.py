@@ -1,5 +1,6 @@
 """Turn uploaded files into plain text, one unit per slide (PPTX) or page (PDF)."""
-import json
+import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict
 
@@ -65,28 +66,49 @@ def extract_pdf(path: Path) -> list[Unit]:
 
 def extract(path: Path, kind: str) -> list[Unit]:
     if kind == "pptx":
-        return extract_pptx(path)
-    if kind == "pdf":
-        return extract_pdf(path)
-    raise ValueError(f"Unsupported kind: {kind}")
-
-
-def text_cache_path(stored_path: str) -> Path:
-    return Path(stored_path).with_suffix(".units.json")
-
-
-def parse_and_cache(stored_path: str, kind: str) -> list[Unit]:
-    """Extract once and keep the result next to the upload."""
-    cache = text_cache_path(stored_path)
-    if cache.exists():
-        return json.loads(cache.read_text(encoding="utf-8"))
-    units = extract(Path(stored_path), kind)
-    cache.write_text(json.dumps(units, ensure_ascii=False), encoding="utf-8")
+        units = extract_pptx(path)
+    elif kind == "pdf":
+        units = extract_pdf(path)
+    else:
+        raise ValueError(f"Unsupported kind: {kind}")
+    for u in units:  # Postgres text can't hold NUL characters, which some PDFs contain
+        u["title"] = u["title"].replace("\x00", "")
+        u["text"] = u["text"].replace("\x00", "")
     return units
 
 
-def load_units(stored_path: str) -> list[Unit]:
-    return json.loads(text_cache_path(stored_path).read_text(encoding="utf-8"))
+def read_pdf_index(path: Path) -> tuple[list[list], list[str]]:
+    """The PDF's bookmarks ([[level, title, page], ...]) and page labels ('iii', '1', ...)."""
+    import pymupdf
+
+    with pymupdf.open(str(path)) as doc:
+        bookmarks = [[int(lvl), str(title).replace("\x00", ""), int(page)] for lvl, title, page in doc.get_toc(simple=True)]
+        labels = [page.get_label() or "" for page in doc]
+    return bookmarks, labels
+
+
+@dataclass
+class Content:
+    """Everything ExamBuddies needs from a file, so the file itself never has to be kept."""
+    units: list[Unit]
+    bookmarks: list[list] = field(default_factory=list)
+    labels: list[str] = field(default_factory=list)
+
+
+def read_file(path: Path, kind: str) -> Content:
+    units = extract(path, kind)
+    if kind == "pdf":
+        bookmarks, labels = read_pdf_index(path)
+        return Content(units, bookmarks, labels)
+    return Content(units)
+
+
+def read_bytes(data: bytes, kind: str) -> Content:
+    """Parse an upload held in memory (via a temporary file that is deleted straight after)."""
+    with tempfile.TemporaryDirectory(prefix="exambuddies-") as tmp:
+        path = Path(tmp) / f"upload.{kind}"
+        path.write_bytes(data)
+        return read_file(path, kind)
 
 
 def total_chars(units: list[Unit]) -> int:

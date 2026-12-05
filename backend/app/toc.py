@@ -1,7 +1,6 @@
 """Read a textbook's table of contents and work out the real PDF pages of each section."""
 import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional
 
 CONTENTS_HEADING = re.compile(r"^\s*(table\s+of\s+)?contents\s*$", re.IGNORECASE)
@@ -29,26 +28,14 @@ class Section:
     pdf_end: int
 
 
-def from_bookmarks(path: Path) -> list[Entry]:
-    """PDF bookmarks give exact PDF pages, when the file has them."""
-    import pymupdf
-
-    with pymupdf.open(str(path)) as doc:
-        toc = doc.get_toc(simple=True)  # [[level, title, page], ...]
+def from_bookmarks(bookmarks: list[list]) -> list[Entry]:
+    """PDF bookmarks ([[level, title, page], ...]) give exact PDF pages, when the file has them."""
     entries = []
-    for level, title, page in toc:
+    for level, title, page in bookmarks:
         title = " ".join(str(title).split())
         if title and page and page > 0:
             entries.append(Entry(title=title, level=int(level), pdf_page=int(page)))
     return entries
-
-
-def page_labels(path: Path) -> list[str]:
-    """Page labels stored in the PDF (e.g. 'iii', '1', '2'); empty strings if none."""
-    import pymupdf
-
-    with pymupdf.open(str(path)) as doc:
-        return [page.get_label() or "" for page in doc]
 
 
 def _lines(text: str) -> list[str]:

@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 
 from . import ai
 from .db import Document, Exam, Explanation, Topic, TopicMapping, engine, get_session
-from .parsing import load_units
+from .content import load_units
 
 router = APIRouter()
 
@@ -53,7 +53,7 @@ def book_page(doc_id: int, printed: int, session: Session = Depends(get_session)
     if not doc or doc.status != "parsed":
         raise HTTPException(404, "Document not found.")
     pdf_page = printed + doc.page_offset
-    units = load_units(doc.stored_path)
+    units = load_units(session, doc)
     if not 1 <= pdf_page <= len(units):
         raise HTTPException(404, f"Page {printed} is not in this book.")
     return {"printed": printed, "pdf_page": pdf_page, "text": units[pdf_page - 1]["text"]}
@@ -82,7 +82,7 @@ def explanation(topic_id: int, depth: Literal["quick", "standard", "deep"] = "st
     if not m or not doc:
         raise HTTPException(409, "Set this topic's pages first.")
 
-    units = load_units(doc.stored_path)
+    units = load_units(session, doc)
     pages = [(n - doc.page_offset, units[n - 1]["text"]) for n in range(m.pdf_start, m.pdf_end + 1)]
     size = sum(len(t) for _, t in pages)
     if size > MAX_SOURCE_CHARS:
@@ -118,4 +118,7 @@ def explanation(topic_id: int, depth: Literal["quick", "standard", "deep"] = "st
             s.add(Explanation(content="".join(parts), **key))
             s.commit()
 
+    # Give the database connection back before the (possibly minute-long) stream starts;
+    # generate() opens its own session to save the result.
+    session.close()
     return StreamingResponse(generate(), media_type="text/plain; charset=utf-8")

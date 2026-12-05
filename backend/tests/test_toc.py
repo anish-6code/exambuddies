@@ -56,3 +56,15 @@ def test_no_index_at_all(client, tmp_path):
     doc = upload_book(client, make_book(tmp_path / "plain.pdf", bookmarks=False, contents=False))
     data = client.get(f"/documents/{doc['id']}/toc").json()
     assert data["source"] == "none" and data["entries"] == []
+
+
+def test_rebuilding_the_index_keeps_topic_pages(client, mapped_topic):
+    """Topics point at the old sections; a rebuild must not break them (Postgres enforces this)."""
+    tid = mapped_topic["topic_id"]
+    doc_id = client.get(f"/topics/{tid}/study").json()["document"]["id"]
+    r = client.get(f"/documents/{doc_id}/toc", params={"rebuild": True})
+    assert r.status_code == 200, r.text
+    info = client.get(f"/topics/{tid}/study").json()
+    assert (info["printed_start"], info["printed_end"]) == (12, 14)
+    rows = client.get(f"/exams/{info['exam']['id']}/mappings").json()["rows"]
+    assert rows[0]["section_title"] == "2.2 Normalization"  # linked to the rebuilt section

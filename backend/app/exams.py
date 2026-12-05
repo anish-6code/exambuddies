@@ -4,7 +4,7 @@ from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from .db import (Attempt, Document, Exam, Explanation, Question, StudySession, Topic, TopicMapping,

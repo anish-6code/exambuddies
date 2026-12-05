@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from . import ai
-from .config import FRONTEND_ORIGINS, MAX_UPLOAD_MB, UPLOAD_DIR
+from .config import FRONTEND_ORIGINS, MAX_UPLOAD_MB
 from .db import Document, Exam, Summary, get_session, init_db
 from .books import router as books_router
 from .exams import router as exams_router
@@ -17,7 +17,8 @@ from .progress import router as progress_router
 from .quiz import router as quiz_router
 from .sessions import router as sessions_router
 from .study import router as study_router
-from .parsing import load_units, parse_and_cache, total_chars
+from .content import find_content, load_units, save_content
+from .parsing import read_bytes, total_chars
 
 ALLOWED = {".pptx": "pptx", ".pdf": "pdf"}
 DOC_TYPES = {"book", "slides", "notes", "past_paper"}
@@ -74,20 +75,18 @@ async def upload_document(
         raise HTTPException(413, f"File is larger than {MAX_UPLOAD_MB} MB.")
 
     file_hash = hashlib.sha256(data).hexdigest()
-    stored = UPLOAD_DIR / f"{file_hash}{ext}"
-    if not stored.exists():  # same file uploaded twice is stored once
-        stored.write_bytes(data)
-
     doc = Document(
         exam_id=exam_id,
         filename=Path(file.filename).name,
-        stored_path=str(stored),
         file_hash=file_hash,
         kind=ALLOWED[ext],
         doc_type=doc_type,
     )
     try:
-        units = parse_and_cache(doc.stored_path, doc.kind)
+        # Only the extracted text is kept (in the database); the file itself is not stored.
+        content = find_content(session, file_hash) or read_bytes(data, doc.kind)  # same file: reuse its text
+        save_content(session, file_hash, doc.kind, content)  # no-op if already stored
+        units = content.units
         doc.pages = len(units)
         if total_chars(units) < 20:
             doc.status = "failed"
@@ -119,7 +118,7 @@ def get_document_text(doc_id: int, session: Session = Depends(get_session)):
     doc = _get_doc(session, doc_id)
     if doc.status != "parsed":
         raise HTTPException(409, doc.error or "Document is not parsed.")
-    return {"document_id": doc.id, "units": load_units(doc.stored_path)}
+    return {"document_id": doc.id, "units": load_units(session, doc)}
 
 
 class SummaryRequest(BaseModel):
@@ -149,7 +148,7 @@ def create_summary(doc_id: int, req: SummaryRequest, session: Session = Depends(
 
     label = "Slide" if doc.kind == "pptx" else "Page"
     try:
-        content = ai.summarize(load_units(doc.stored_path), label, req.words, req.style, marks)
+        content = ai.summarize(load_units(session, doc), label, req.words, req.style, marks)
     except ai.AIError as exc:
         raise HTTPException(502, str(exc)) from exc
 

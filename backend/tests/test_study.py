@@ -2,7 +2,6 @@ import pytest
 
 from app import ai
 
-from .helpers import make_book
 
 
 @pytest.fixture

@@ -3,10 +3,22 @@ import tempfile
 
 import pytest
 
-# Point the app at a throwaway database and upload folder before it is imported.
+# Point the app at a throwaway database before it is imported. Set TEST_DATABASE_URL to run the
+# suite against Postgres instead (its tables are dropped and re-created).
 _tmp = tempfile.mkdtemp(prefix="exambuddies-test-")
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
-os.environ["UPLOAD_DIR"] = os.path.join(_tmp, "uploads")
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def fresh_postgres():
+    """Start a Postgres test run from empty tables (SQLite runs already use a new file)."""
+    if os.environ.get("TEST_DATABASE_URL"):
+        from sqlmodel import SQLModel
+
+        from app.db import engine
+
+        SQLModel.metadata.drop_all(engine)
+    yield
 
 
 @pytest.fixture

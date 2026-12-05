@@ -1,5 +1,4 @@
 """Book index (table of contents) endpoints."""
-from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +9,7 @@ from sqlmodel import Session, delete, select
 from . import ai, mapping, toc
 from .db import Document, TocEntry, Topic, TopicMapping, get_session, utcnow
 from .exams import get_exam_or_404
-from .parsing import load_units
+from .content import get_content, load_units
 
 router = APIRouter()
 
@@ -30,23 +29,32 @@ def read_toc(session: Session, doc: Document, rebuild: bool = False, use_ai: boo
     if doc.toc_source and not rebuild:
         return list(existing)
 
+    # Topics may point at the old sections: unlink them first (Postgres enforces the foreign key),
+    # and link them again below to the new section with the same title, if there is one.
+    old_titles = {e.id: e.title for e in existing}
+    linked = session.exec(select(TopicMapping).where(TopicMapping.toc_entry_id.in_(list(old_titles)))).all()
+    relink = [(m, old_titles[m.toc_entry_id]) for m in linked]
+    for m in linked:
+        m.toc_entry_id = None
+        session.add(m)
+    session.flush()
     session.exec(delete(TocEntry).where(TocEntry.document_id == doc.id))
-    path = Path(doc.stored_path)
-    units = load_units(doc.stored_path)
+    content = get_content(session, doc)
+    units = content.units
     contents_pages = toc.find_contents_pages(units)
     skip = contents_pages[-1] if contents_pages else 0
 
-    entries = toc.from_bookmarks(path)
+    entries = toc.from_bookmarks(content.bookmarks)
     if entries:
         source = "bookmarks"
-        offset = toc.detect_offset(units, [], toc.page_labels(path), skip=skip)
+        offset = toc.detect_offset(units, [], content.labels, skip=skip)
         for e in entries:
             if offset is not None and e.pdf_page - offset >= 1:
                 e.printed_page = e.pdf_page - offset
     else:
         entries = toc.read_contents(units, use_ai=use_ai)
         source = "contents" if entries else "none"
-        offset = toc.detect_offset(units, entries, toc.page_labels(path), skip=skip)
+        offset = toc.detect_offset(units, entries, content.labels, skip=skip)
         for e in entries:
             e.pdf_page = e.printed_page + (offset or 0)
 
@@ -59,6 +67,11 @@ def read_toc(session: Session, doc: Document, rebuild: bool = False, use_ai: boo
         for i, s in enumerate(sections)
     ]
     session.add_all(rows)
+    session.flush()  # gives the new rows their ids
+    by_title = {r.title: r.id for r in rows}
+    for m, title in relink:
+        m.toc_entry_id = by_title.get(title)
+        session.add(m)
     doc.toc_source = source if rows else "none"
     session.add(doc)
     session.commit()
@@ -141,7 +154,7 @@ def map_exam_topics(exam_id: int, rebuild: bool = False, session: Session = Depe
         except ai.AIError as exc:
             entries = []
             warnings.append(f"{doc.filename}: could not read the contents page ({exc}).")
-        units = load_units(doc.stored_path)
+        units = load_units(session, doc)
         contents = toc.find_contents_pages(units)
         skip = contents[-1] if contents else 0
         books.append((doc, entries, [u["text"] for u in units], skip))
