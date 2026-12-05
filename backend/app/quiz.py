@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, func, select
 
 from . import ai
-from .db import Question, get_session
+from .db import Attempt, Question, get_session
 from .study import MAX_SOURCE_CHARS, _load
 from .parsing import load_units
 
@@ -48,6 +48,57 @@ def topic_pages(session: Session, topic_id: int) -> tuple[str, str, list[tuple[i
     if sum(len(t) for _, t in pages) > MAX_SOURCE_CHARS:
         raise HTTPException(422, "This topic's pages are too long. Narrow them to about 40 pages.")
     return topic.title, (exam.subject if exam else ""), pages
+
+
+class AnswerIn(BaseModel):
+    answer: str = Field("", max_length=4000)  # written answer, or the chosen option's index for MCQs
+
+
+class Grade(BaseModel):
+    question_id: int
+    score: int  # 0-10
+    correct: bool  # 7 or more
+    feedback: str
+    correct_points: list[str]
+    missing_points: list[str]
+    model_answer: str
+    answer_index: int  # -1 for written questions
+    page: Optional[int]
+
+
+@router.post("/questions/{question_id}/answer", response_model=Grade)
+def answer_question(question_id: int, req: AnswerIn, session: Session = Depends(get_session)):
+    q = session.get(Question, question_id)
+    if not q:
+        raise HTTPException(404, "Question not found.")
+    answer = req.answer.strip()
+    key_points = json.loads(q.key_points_json)
+
+    if q.kind == "mcq":
+        options = json.loads(q.options_json)
+        if not answer.isdigit() or not 0 <= int(answer) < len(options):
+            raise HTTPException(422, "Pick one of the options.")
+        right = int(answer) == q.answer_index
+        result = {"score": 10 if right else 0, "correct_points": key_points if right else [],
+                  "missing_points": [] if right else key_points,
+                  "feedback": "Correct!" if right else f"The answer is: {options[q.answer_index]}."}
+    elif not answer:
+        result = {"score": 0, "correct_points": [], "missing_points": key_points,
+                  "feedback": "No answer given. Read the model answer and try this one again later."}
+    else:
+        try:
+            result = ai.grade_answer(q.question, q.model_answer, key_points, answer)
+        except ai.AIError as exc:
+            raise HTTPException(502, str(exc)) from exc
+
+    session.add(Attempt(question_id=q.id, topic_id=q.topic_id, answer=answer, score=result["score"],
+                        feedback=result["feedback"], correct_points_json=json.dumps(result["correct_points"]),
+                        missing_points_json=json.dumps(result["missing_points"])))
+    session.commit()
+    return Grade(question_id=q.id, score=result["score"], correct=result["score"] >= 7,
+                 feedback=result["feedback"], correct_points=result["correct_points"],
+                 missing_points=result["missing_points"], model_answer=q.model_answer,
+                 answer_index=q.answer_index, page=q.page)
 
 
 def _valid(q: dict) -> bool:

@@ -46,3 +46,34 @@ def test_quiz_needs_pages(client):
     exam = client.post("/exams", json={"name": "X", "topics_text": "Sorting"}).json()
     tid = client.get(f"/exams/{exam['id']}").json()["topics"][0]["id"]
     assert client.post(f"/topics/{tid}/quiz").status_code == 409
+
+
+def test_answers_are_graded(client, mapped_topic, fake_questions, monkeypatch):
+    concept, mcq = client.post(f"/topics/{mapped_topic['topic_id']}/quiz").json()["questions"]
+
+    # MCQ: checked without AI
+    wrong = client.post(f"/questions/{mcq['id']}/answer", json={"answer": "0"}).json()
+    assert wrong["score"] == 0 and not wrong["correct"] and wrong["answer_index"] == 1 and "2NF" in wrong["feedback"]
+    right = client.post(f"/questions/{mcq['id']}/answer", json={"answer": "1"}).json()
+    assert right["score"] == 10 and right["correct"]
+    assert client.post(f"/questions/{mcq['id']}/answer", json={"answer": "7"}).status_code == 422
+
+    # Written: graded by AI
+    seen = {}
+
+    def grade(question, model_answer, key_points, answer):
+        seen.update(answer=answer, key_points=key_points)
+        return {"score": 8, "correct_points": ["each fact stored once"], "missing_points": ["update in one place"],
+                "feedback": "Good, mention where updates happen."}
+
+    monkeypatch.setattr(ai, "grade_answer", grade)
+    g = client.post(f"/questions/{concept['id']}/answer", json={"answer": "Data is stored once."}).json()
+    assert g["score"] == 8 and g["correct"] and g["model_answer"].startswith("Each fact")
+    assert seen["answer"] == "Data is stored once." and len(seen["key_points"]) == 2
+
+    # Blank: zero, no AI call
+    seen.clear()
+    blank = client.post(f"/questions/{concept['id']}/answer", json={"answer": "   "}).json()
+    assert blank["score"] == 0 and seen == {}
+
+    assert client.post("/questions/9999/answer", json={"answer": "x"}).status_code == 404
