@@ -1,11 +1,12 @@
 import Link from "next/link";
+import Dashboard from "@/components/Dashboard";
 
 const features = [
-  { title: "Smart summaries", body: "Upload a PPT or PDF and get notes at the length and style you want, including 2, 5 and 10-mark answers.", ready: true },
-  { title: "Topic finder", body: "Add your exam topics and textbook. ExamBuddies reads the index and finds the exact pages.", ready: true },
-  { title: "Explain from your book", body: "Clear explanations with page numbers, so you can check everything in your own textbook.", ready: true },
-  { title: "Timer + recall quiz", body: "Focused study blocks, then conceptual questions that lock the topic into memory.", ready: false },
-  { title: "Readiness meter", body: "See how ready you are for every unit, and which topics are still weak.", ready: false },
+  { title: "Smart summaries", body: "Upload a PPT or PDF and get notes at the length and style you want, including 2, 5 and 10-mark answers." },
+  { title: "Topic finder", body: "Add your exam topics and textbook. ExamBuddies reads the index and finds the exact pages." },
+  { title: "Explain from your book", body: "Clear explanations with page numbers, so you can check everything in your own textbook." },
+  { title: "Timer + recall quiz", body: "Focused study blocks, then conceptual questions that lock the topic into memory." },
+  { title: "Readiness meter", body: "See how ready you are for every unit, and which topics are still weak." },
 ];
 
 export default function Home() {
@@ -29,15 +30,12 @@ export default function Home() {
         </div>
       </section>
 
+      <Dashboard />
+
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {features.map((f) => (
           <div key={f.title} className="rounded-xl border border-border bg-surface p-5">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <h2 className="font-semibold">{f.title}</h2>
-              <span className={`rounded-full px-2 py-0.5 text-xs ${f.ready ? "bg-emerald-500/15 text-emerald-300" : "bg-white/5 text-muted"}`}>
-                {f.ready ? "Ready" : "Coming soon"}
-              </span>
-            </div>
+            <h2 className="mb-2 font-semibold">{f.title}</h2>
             <p className="text-sm leading-relaxed text-muted">{f.body}</p>
           </div>
         ))}
