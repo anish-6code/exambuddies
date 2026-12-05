@@ -13,6 +13,7 @@ from .config import FRONTEND_ORIGIN, MAX_UPLOAD_MB, UPLOAD_DIR
 from .db import Document, Exam, Summary, get_session, init_db
 from .books import router as books_router
 from .exams import router as exams_router
+from .quiz import router as quiz_router
 from .sessions import router as sessions_router
 from .study import router as study_router
 from .parsing import load_units, parse_and_cache, total_chars
@@ -33,6 +34,7 @@ app.include_router(exams_router)
 app.include_router(books_router)
 app.include_router(study_router)
 app.include_router(sessions_router)
+app.include_router(quiz_router)
 
 app.add_middleware(
     CORSMiddleware,

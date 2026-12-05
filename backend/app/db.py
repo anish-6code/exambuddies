@@ -90,6 +90,34 @@ class StudySession(SQLModel, table=True):
     minutes: int = 0  # actual focused minutes, set when it ends
 
 
+class Question(SQLModel, table=True):
+    """A recall question about a topic. Questions made together share a round number."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="topic.id", index=True)
+    round: int = 1
+    kind: str  # concept | mcq
+    question: str
+    options_json: str = "[]"  # MCQ choices
+    answer_index: int = -1  # MCQ correct choice
+    model_answer: str
+    key_points_json: str = "[]"  # what a full answer must mention
+    page: Optional[int] = None  # printed page to review
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Attempt(SQLModel, table=True):
+    """A student's answer to a question, with its grade."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    question_id: int = Field(foreign_key="question.id", index=True)
+    topic_id: int = Field(foreign_key="topic.id", index=True)
+    answer: str
+    score: float  # 0..10
+    feedback: str = ""
+    correct_points_json: str = "[]"
+    missing_points_json: str = "[]"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class Summary(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     document_id: int = Field(foreign_key="document.id", index=True)
