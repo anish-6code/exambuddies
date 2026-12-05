@@ -3,9 +3,9 @@
 An AI study partner: upload your slides and textbooks, and ExamBuddies summarizes them,
 finds the exact pages for your exam topics, explains them, quizzes you, and shows how ready you are.
 
-> Status: Day 2 of a 3-day build sprint (see `ExamBuddies_3Day_Sprint_Plan.pdf`).
+> Status: all three days of the build sprint are done (see `ExamBuddies_3Day_Sprint_Plan.pdf`).
 
-## Features so far
+## Features
 
 ### Summarizer (Day 1)
 - Upload `.pptx` or `.pdf` files (text is extracted from slides, tables, speaker notes and pages)
@@ -31,6 +31,20 @@ finds the exact pages for your exam topics, explains them, quizzes you, and show
   Confirmed pages are never overwritten by a re-run.
 - Study page: explanations at Quick / Standard / Deep depth, **streamed** as they are written,
   with **(p. 112)** citations that open that page of your book. Saved, so reopening is instant.
+
+### Focus timer, recall checks and readiness (Day 3)
+- **Focus timer** on every study page: 25, 50 or 90 minutes, or a 2-hour block. The countdown shows
+  in the browser tab, survives pausing, and logs your focused minutes for the topic.
+- When a block ends (or you press **Quiz me**), a **recall check** starts: 3 conceptual questions and
+  2 multiple-choice questions written from the topic's own book pages, never repeating earlier ones.
+  - Multiple-choice answers are checked instantly
+  - Written answers are graded by AI from 0 to 10 against a model answer and its key points, with
+    "you got" / "you missed" feedback and a **Review p. N** link to the page that answers it
+- **Readiness meter**, like a usage bar that fills up as you prepare:
+  - per topic: 60% recall score (latest answers) + 20% explanation read + 20% focused time (25 min = full)
+  - a topic is **done** at 70% recall and **weak** below 50%
+  - per unit and for the whole exam, with weak topics and a **Study next** suggestion
+- **Home dashboard**: every exam, soonest first, with days left, readiness and the next topic to study
 
 ## Project layout
 
@@ -100,7 +114,32 @@ page numbers) and replace the AI with canned answers, so they run without an API
 | GET | `/topics/{id}/study` | Topic, pages and the saved explanation |
 | GET | `/topics/{id}/explanation` | Streamed explanation (`?depth=quick|standard|deep&fresh=true`) |
 | GET | `/documents/{id}/page?printed=12` | Text of one book page |
+| POST | `/topics/{id}/sessions` | Start a focus block `{"planned_minutes": 25}` |
+| POST | `/sessions/{id}/end` | End it `{"focused_minutes": 24}` |
+| POST | `/topics/{id}/quiz` | New recall questions `{"concept": 3, "mcq": 2}` (answers hidden) |
+| POST | `/questions/{id}/answer` | Grade an answer `{"answer": "..."}` (MCQ: the option's index) |
+| GET | `/exams/{id}/progress` | Readiness per topic, unit and exam; weak topics; next topic |
+| GET | `/dashboard` | All exams with days left and readiness |
 
-## Roadmap
+## Deploy
 
-- **Day 3:** focus timer, recall quiz with AI grading, readiness meter, deploy
+The API and the web app deploy separately. Both need your own accounts.
+
+### API on Render
+1. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml`.
+2. Set `ANTHROPIC_API_KEY`, and set `FRONTEND_ORIGIN` to your Vercel URL
+   (comma-separate several URLs, e.g. `https://exambuddies.vercel.app,http://localhost:3000`).
+3. The blueprint mounts a disk at `/var/data` for the SQLite database and uploads. Disks need a paid
+   instance; on the free plan, remove the `disk` block and expect data to reset on every deploy.
+
+### Web app on Vercel
+1. Import the repository and set **Root Directory** to `frontend`.
+2. Add the environment variable `NEXT_PUBLIC_API_URL` = your Render URL
+   (e.g. `https://exambuddies-api.onrender.com`), then deploy.
+
+## Ideas for later
+
+- Spaced repetition: bring weak topics back after 1, 3 and 7 days
+- Past-paper mode: generate questions in the style of uploaded past papers
+- Scanned (image-only) textbooks via OCR
+- Accounts, so several students can use one deployment
