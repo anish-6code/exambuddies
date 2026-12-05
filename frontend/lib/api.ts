@@ -248,6 +248,72 @@ export const newQuiz = (topicId: number, counts: { concept?: number; mcq?: numbe
 export const answerQuestion = (questionId: number, answer: string) =>
   request<Grade>(`/questions/${questionId}/answer`, json({ answer }));
 
+// ---------- Readiness ----------
+
+export interface TopicProgress {
+  topic_id: number;
+  title: string;
+  unit: string;
+  status: "not_started" | "studying" | "done";
+  has_pages: boolean;
+  explained: boolean;
+  minutes: number;
+  questions_answered: number;
+  recall: number | null;
+  readiness: number;
+  weak: boolean;
+}
+
+export interface UnitProgress {
+  unit: string;
+  readiness: number;
+  topics: number;
+  done: number;
+}
+
+export interface ExamProgress {
+  exam_id: number;
+  days_left: number | null;
+  readiness: number;
+  topics: number;
+  done: number;
+  minutes: number;
+  units: UnitProgress[];
+  topic_progress: TopicProgress[];
+  weak: number[];
+  next_topic: number | null;
+}
+
+export interface DashboardExam {
+  exam: Exam;
+  days_left: number | null;
+  readiness: number;
+  topics: number;
+  done: number;
+  minutes: number;
+  weak: number;
+  next_topic: number | null;
+  next_topic_title: string | null;
+}
+
+export const getProgress = (examId: number) => request<ExamProgress>(`/exams/${examId}/progress`);
+export const getDashboard = () => request<DashboardExam[]>("/dashboard");
+
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+export function daysLabel(days: number | null): string | null {
+  if (days === null) return null;
+  if (days > 1) return `${days} days left`;
+  if (days === 1) return "exam tomorrow";
+  if (days === 0) return "exam today";
+  return "exam done";
+}
+
 export function daysUntil(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const today = new Date();

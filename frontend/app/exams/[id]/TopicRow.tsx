@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { updateMapping, type DocumentInfo, type MappingRow } from "@/lib/api";
+import Meter from "@/components/Meter";
+import { updateMapping, type DocumentInfo, type MappingRow, type TopicProgress } from "@/lib/api";
+
+function progressNote(p: TopicProgress): string {
+  const parts = [];
+  if (p.status === "done") parts.push("Done");
+  if (p.recall !== null) parts.push(`${Math.round(p.recall * 100)}% recall`);
+  if (p.explained) parts.push("explained");
+  if (p.minutes) parts.push(`${p.minutes} min`);
+  return parts.length ? parts.join(" · ") : "Not started";
+}
 
 function Badge({ row }: { row: MappingRow }) {
   const m = row.mapping;
@@ -15,12 +25,14 @@ function Badge({ row }: { row: MappingRow }) {
 export default function TopicRow({
   examId,
   row,
+  progress,
   books,
   onChange,
   onDelete,
 }: {
   examId: number;
   row: MappingRow;
+  progress?: TopicProgress;
   books: DocumentInfo[];
   onChange: (row: MappingRow) => void;
   onDelete: () => void;
@@ -53,6 +65,14 @@ export default function TopicRow({
                 }`
               : "Pages not set"}
           </div>
+          {progress && (
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="w-28"><Meter value={progress.readiness} size="sm" label={`${row.topic_title} readiness`} /></div>
+              <span className={`text-xs ${progress.weak ? "text-red-300" : "text-muted"}`}>
+                {progress.weak ? "Weak · " : ""}{progressNote(progress)}
+              </span>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Badge row={row} />

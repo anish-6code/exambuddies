@@ -9,11 +9,14 @@ import {
   deleteTopic,
   getExam,
   getMappings,
+  getProgress,
   mapTopics,
   uploadDocument,
   type ExamDetail,
+  type ExamProgress,
   type MappingRow,
 } from "@/lib/api";
+import ReadinessPanel from "@/components/ReadinessPanel";
 import TopicRow from "./TopicRow";
 
 function groupByUnit(rows: MappingRow[]): [string, MappingRow[]][] {
@@ -31,6 +34,7 @@ export default function ExamPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<ExamDetail | null>(null);
   const [rows, setRows] = useState<MappingRow[]>([]);
+  const [progress, setProgress] = useState<ExamProgress | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [mapping, setMapping] = useState(false);
   const [newTopics, setNewTopics] = useState("");
@@ -38,10 +42,11 @@ export default function ExamPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    Promise.all([getExam(examId), getMappings(examId)])
-      .then(([exam, m]) => {
+    Promise.all([getExam(examId), getMappings(examId), getProgress(examId)])
+      .then(([exam, m, p]) => {
         setData(exam);
         setRows(m.rows);
+        setProgress(p);
       })
       .catch((e: Error) => setError(e.message));
   }, [examId]);
@@ -53,6 +58,7 @@ export default function ExamPage() {
       const res = await mapTopics(examId, rebuild);
       setRows(res.rows);
       setWarnings(res.warnings);
+      getProgress(examId).then(setProgress).catch(() => undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not find the topics.");
     } finally {
@@ -98,6 +104,7 @@ export default function ExamPage() {
   if (!data) return <p className="text-muted">Loading...</p>;
 
   const days = daysUntil(data.exam.exam_date);
+  const topicProgress = new Map(progress?.topic_progress.map((t) => [t.topic_id, t]));
   const books = data.documents.filter((d) => d.kind === "pdf" && d.status === "parsed");
   const unmapped = rows.filter((r) => !r.mapping).length;
 
@@ -113,6 +120,8 @@ export default function ExamPage() {
           </p>
         </div>
       </div>
+
+      {progress && progress.topics > 0 && <ReadinessPanel examId={examId} progress={progress} />}
 
       {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
 
@@ -153,6 +162,7 @@ export default function ExamPage() {
                     key={`${r.topic_id}-${r.mapping?.id ?? "none"}-${r.printed_start}-${r.printed_end}`}
                     examId={examId}
                     row={r}
+                    progress={topicProgress.get(r.topic_id)}
                     books={books}
                     onChange={(updated) => setRows((all) => all.map((x) => (x.topic_id === updated.topic_id ? updated : x)))}
                     onDelete={() => handleDelete(r.topic_id)}
