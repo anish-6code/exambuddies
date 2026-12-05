@@ -10,6 +10,7 @@ from . import ai
 from .db import Attempt, Question, get_session
 from .study import MAX_SOURCE_CHARS, _load
 from .parsing import load_units
+from .progress import refresh_status
 
 router = APIRouter()
 
@@ -95,6 +96,7 @@ def answer_question(question_id: int, req: AnswerIn, session: Session = Depends(
                         feedback=result["feedback"], correct_points_json=json.dumps(result["correct_points"]),
                         missing_points_json=json.dumps(result["missing_points"])))
     session.commit()
+    refresh_status(session, q.topic_id)
     return Grade(question_id=q.id, score=result["score"], correct=result["score"] >= 7,
                  feedback=result["feedback"], correct_points=result["correct_points"],
                  missing_points=result["missing_points"], model_answer=q.model_answer,
