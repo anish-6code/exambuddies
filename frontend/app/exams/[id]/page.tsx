@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addTopics,
+  daysLabel,
   daysUntil,
   deleteTopic,
   getExam,
@@ -116,7 +117,7 @@ export default function ExamPage() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">{data.exam.name}</h1>
           <p className="text-muted">
             {data.exam.subject || "No subject"}
-            {days !== null && ` · ${days > 0 ? `${days} days left` : days === 0 ? "exam today" : "exam done"}`}
+            {days !== null && ` · ${daysLabel(days)}`}
           </p>
         </div>
       </div>

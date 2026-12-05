@@ -30,6 +30,8 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
   // State starts empty on mount (the parent re-mounts this with a new key), so the effect only fetches.
   // The ref keeps React's dev double-run from asking the AI for two quizzes.
   const firstQuiz = useRef<Promise<Quiz> | null>(null);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), []);
   useEffect(() => {
     let live = true;
     firstQuiz.current ??= newQuiz(topicId);
@@ -84,7 +86,7 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
   );
 
   return (
-    <section aria-label="Recall check" className="space-y-4 rounded-xl border border-accent/40 bg-surface p-5">
+    <section ref={box} aria-label="Recall check" className="space-y-4 rounded-xl border border-accent/40 bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">Recall check</h2>

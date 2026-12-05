@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createExam, daysUntil, listExams, type Exam } from "@/lib/api";
+import { createExam, daysLabel, daysUntil, listExams, type Exam } from "@/lib/api";
 
 export default function ExamsPage() {
   const router = useRouter();
@@ -88,8 +88,8 @@ export default function ExamsPage() {
                   <div className="text-sm text-muted">{exam.subject || "No subject"}</div>
                 </div>
                 {days !== null && (
-                  <span className={`rounded-full px-3 py-1 text-sm ${days <= 7 ? "bg-amber-500/15 text-amber-200" : "bg-white/5 text-muted"}`}>
-                    {days > 0 ? `${days} days left` : days === 0 ? "Today" : "Done"}
+                  <span className={`rounded-full px-3 py-1 text-sm ${days >= 0 && days <= 7 ? "bg-amber-500/15 text-amber-200" : "bg-white/5 text-muted"}`}>
+                    {daysLabel(days)}
                   </span>
                 )}
               </Link>

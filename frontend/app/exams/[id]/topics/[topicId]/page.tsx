@@ -39,6 +39,7 @@ export default function StudyPage() {
   const [page, setPage] = useState<BookPage | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const bookRef = useRef<HTMLElement>(null);
   const [recall, setRecall] = useState<{ intro?: string; key: number } | null>(null);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export default function StudyPage() {
     setPageError(null);
     try {
       setPage(await getBookPage(info.document.id, printed));
+      bookRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (e) {
       setPageError(e instanceof Error ? e.message : "Could not open that page.");
     }
@@ -176,7 +178,7 @@ export default function StudyPage() {
           <RecallCheck key={recall.key} topicId={Number(topicId)} intro={recall.intro}
             onOpenPage={openPage} onClose={() => setRecall(null)} />
         )}
-        <aside className="space-y-3 rounded-xl border border-border bg-surface p-5">
+        <aside ref={bookRef} className="space-y-3 rounded-xl border border-border bg-surface p-5">
           <h2 className="font-semibold">Your book</h2>
           <div className="flex flex-wrap gap-1.5">
             {pages.map((n) => (
