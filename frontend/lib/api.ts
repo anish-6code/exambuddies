@@ -199,6 +199,22 @@ export async function streamExplanation(
   return text;
 }
 
+// ---------- Study sessions ----------
+
+export interface StudySession {
+  id: number;
+  topic_id: number;
+  planned_minutes: number;
+  started_at: string;
+  ended_at: string | null;
+  minutes: number;
+}
+
+export const startSession = (topicId: number, plannedMinutes: number) =>
+  request<StudySession>(`/topics/${topicId}/sessions`, json({ planned_minutes: plannedMinutes }));
+export const endSession = (sessionId: number, focusedMinutes: number) =>
+  request<StudySession>(`/sessions/${sessionId}/end`, json({ focused_minutes: focusedMinutes }));
+
 export function daysUntil(isoDate: string | null): number | null {
   if (!isoDate) return null;
   const today = new Date();

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import FocusTimer from "@/components/FocusTimer";
 import {
   getBookPage,
   getStudyInfo,
@@ -37,6 +38,7 @@ export default function StudyPage() {
   const [page, setPage] = useState<BookPage | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [finishedMinutes, setFinishedMinutes] = useState<number | null>(null);
 
   useEffect(() => {
     getStudyInfo(Number(topicId))
@@ -157,6 +159,13 @@ export default function StudyPage() {
           )}
         </article>
 
+        <div className="space-y-6">
+        <FocusTimer topicId={Number(topicId)} onFinish={(mins) => setFinishedMinutes(mins)} />
+        {finishedMinutes !== null && (
+          <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+            Nice work: {finishedMinutes} focused minute{finishedMinutes === 1 ? "" : "s"} on this topic.
+          </p>
+        )}
         <aside className="space-y-3 rounded-xl border border-border bg-surface p-5">
           <h2 className="font-semibold">Your book</h2>
           <div className="flex flex-wrap gap-1.5">
@@ -181,6 +190,7 @@ export default function StudyPage() {
             <p className="text-sm text-muted">Pick a page to read it here.</p>
           )}
         </aside>
+        </div>
       </div>
     </div>
   );
