@@ -59,9 +59,11 @@ computer: no AI service, no pretrained model, nothing leaves your machine. Open 
 | Retrieve | **Hybrid search**: vector similarity + **BM25** keywords, merged by **reciprocal rank fusion**; a light stemmer matches "normalization" with "normal forms" | `rag/retrieve.py` |
 | Summarize | **Extractive**: each sentence is scored by relevance, **TextRank** centrality and its passage's rank; **MMR** picks sentences without repeating itself; every point cites its page. With no topic, the document is cut into sections where the subject changes (TextTiling-style) and each section is summarized in order | `rag/summarize.py` |
 
-It is extractive: it picks the best sentences from your document instead of writing new ones, so
-it never invents facts, and every line shows the page it came from. Training takes a few seconds
-per document and happens once.
+| Explain | Our own **explainer** turns the retrieved notes into a lesson: each sentence gets a job (definition, type, example, reason, problem, step, comparison) from patterns plus a **softmax classifier trained on the document's own rule-labelled sentences** (weak supervision); a glossary is extracted; sentences are simplified; the lesson is laid out as *In one line → Why it matters → How it works → Types → Key terms → Problems → Example → Don't mix up → Memory hook (acronyms like ACID) → Related topics*, followed by a **quiz** whose wrong answers are the document's most similar terms | `rag/roles.py`, `rag/explain.py` |
+
+It never writes facts of its own: every line comes from your document and shows the page it came
+from. It rephrases and organises, rather than writing free text the way a large language model does.
+Training takes a few seconds per document and happens once.
 
 ## Project layout
 
@@ -150,6 +152,7 @@ $env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@HOST/exambuddies_test"
 | GET | `/rag/documents` | Documents with their local RAG index status |
 | POST | `/rag/documents/{id}/index` | Train word2vec and build the vector index (`?rebuild=true` to retrain) |
 | POST | `/rag/documents/{id}/summary` | Local summary `{"query": "Normalization", "words": 250, "style": "bullets"}` (no query = whole document) |
+| POST | `/rag/documents/{id}/explain` | Local lesson + quiz `{"topic": "Transactions", "depth": "quick|standard|deep"}` |
 | POST | `/rag/documents/{id}/search` | Hybrid search `{"query": "B+ tree", "k": 6}` |
 | GET | `/rag/documents/{id}/similar?word=deadlock` | Words the model learned are related |
 

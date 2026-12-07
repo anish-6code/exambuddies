@@ -473,3 +473,33 @@ export const ragSummary = (docId: number, body: { query?: string; words: number;
 
 export const ragSimilar = (docId: number, word: string) =>
   request<RagNeighbours>(`/rag/documents/${docId}/similar?word=${encodeURIComponent(word)}`);
+
+export type ExplainDepth = "quick" | "standard" | "deep";
+
+export interface RagQuestion {
+  question: string;
+  options: string[];
+  answer_index: number;
+  page: number;
+}
+
+export interface RagExplanation {
+  document_id: number;
+  topic: string;
+  content: string;
+  glossary: { term: string; meaning: string; page: number }[];
+  questions: RagQuestion[];
+  related: { title: string; page: number }[];
+  roles: {
+    counts: Record<string, number>;
+    by_rules: number;
+    by_model: number;
+    model_trained_on: number;
+    model_accuracy: number | null;
+  };
+  sources: { page: number; preview: string; score: number }[];
+  stats: { sentences_read: number; passages: number; ms: number };
+}
+
+export const ragExplain = (docId: number, topic: string, depth: ExplainDepth) =>
+  request<RagExplanation>(`/rag/documents/${docId}/explain`, json({ topic, depth }));

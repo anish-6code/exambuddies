@@ -51,3 +51,5 @@ body {
 .prose-summary code { background: #f1f1f4; padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
 .prose-summary table { border-collapse: collapse; margin: 0.8em 0; }
 .prose-summary th, .prose-summary td { border: 1px solid var(--border); padding: 0.35em 0.6em; }
+.prose-summary blockquote { margin: 0.4em 0 0.8em; padding: 0.75em 1em; border-radius: 1rem; background: color-mix(in srgb, var(--accent) 55%, white); }
+.prose-summary blockquote p { margin: 0; }

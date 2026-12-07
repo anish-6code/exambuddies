@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 from .content import load_units
 from .db import Document, get_session
 from .rag import engine
+from .rag.explain import explain
 from .rag.retrieve import hybrid_search
 from .rag.summarize import NoMatch, summarize
 from .rag.text import tokenize
@@ -60,6 +61,19 @@ class SearchRequest(BaseModel):
         v = _clean_query(v)
         if v is None:
             raise ValueError("Type something to search for.")
+        return v
+
+
+class ExplainRequest(BaseModel):
+    topic: str = Field(..., max_length=150)
+    depth: Literal["quick", "standard", "deep"] = "standard"
+
+    @field_validator("topic")
+    @classmethod
+    def _required(cls, v: str) -> str:
+        v = _clean_query(v)
+        if v is None:
+            raise ValueError("Type the topic to explain.")
         return v
 
 
@@ -128,6 +142,18 @@ def rag_summary(doc_id: int, req: RagSummaryRequest, session: Session = Depends(
     index = _index(session, doc)
     try:
         result = summarize(index, req.query, req.words, req.style, name=doc.filename)
+    except NoMatch as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"document_id": doc.id, **asdict(result)}
+
+
+@router.post("/documents/{doc_id}/explain")
+def rag_explain(doc_id: int, req: ExplainRequest, session: Session = Depends(get_session)):
+    """A structured lesson on the topic, built from the document by our own explainer."""
+    doc = _doc(session, doc_id)
+    index = _index(session, doc)
+    try:
+        result = explain(index, req.topic, req.depth)
     except NoMatch as exc:
         raise HTTPException(404, str(exc)) from exc
     return {"document_id": doc.id, **asdict(result)}

@@ -197,3 +197,85 @@ def test_rag_validation(client, pdf_bytes):
     assert client.get(f"{url}/similar", params={"word": "the"}).status_code == 422
     assert client.get(f"{url}/similar", params={"word": "zebra"}).status_code == 404
     assert client.post("/rag/documents/999/index").status_code == 404
+
+
+# ---------- explainer ----------
+
+from app.rag.explain import explain, simplify  # noqa: E402
+from app.rag.roles import RoleModel, definition, rule_role  # noqa: E402
+
+
+def test_definitions_are_pulled_out():
+    assert definition("A foreign key is an attribute that refers to another table.") == (
+        "Foreign key", "an attribute that refers to another table")
+    assert definition("A database management system, or DBMS, is the software that stores data.")[0] == \
+        "Database management system (DBMS)"
+    assert definition("A relation is in first normal form (1NF) when values are atomic.") == (
+        "1NF (first normal form)", "when values are atomic")
+    assert definition("Durability means that once a transaction commits, it stays.") == (
+        "Durability", "once a transaction commits, it stays")
+    assert definition("It is a structure that speeds up reads.") is None
+    assert definition("Cardinality states whether a relationship is one-to-one.") is None
+
+
+def test_rule_roles():
+    assert rule_role("For example, a bank transfer moves money.") == "example"
+    assert rule_role("A relation is in third normal form (3NF) when it has no transitive dependency.") == "type"
+    assert rule_role("Unlike a hash index, a B+ tree answers range queries.") == "comparison"
+    assert rule_role("Indexes are used to speed up searches.") == "purpose"
+
+
+def test_role_model_learns_from_rule_labels():
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=8), rng.normal(size=8)
+    x = np.vstack([a + 0.1 * rng.normal(size=8) for _ in range(20)] + [b + 0.1 * rng.normal(size=8) for _ in range(20)])
+    x = (x / np.linalg.norm(x, axis=1, keepdims=True)).astype(np.float32)
+    model = RoleModel.train(x, ["example"] * 20 + ["purpose"] * 20)
+    assert model.accuracy is not None and model.accuracy >= 0.9
+    assert [r for r, _ in model.predict(x[[0, 39]])] == ["example", "purpose"]
+    assert RoleModel.train(x, [None] * 40).weights is None  # nothing to learn from
+
+
+def test_simplify_keeps_facts_in_plainer_words():
+    assert simplify("However, normalization is defined as splitting tables.") == "Normalization is splitting tables."
+    assert simplify("It removes redundancy.", "normalization") == "Normalization removes redundancy."
+    long = "SQL (which was first designed at IBM in the early seventies by two researchers) is a language."
+    assert simplify(long) == "SQL is a language."
+
+
+def test_explanation_of_transactions(index):
+    e = explain(index, "Transactions")
+    assert e.content.startswith("> **In one line:** A transaction is a sequence")
+    assert "### Key terms" in e.content and "**Atomicity**" in e.content
+    assert "**ACID** = **A**tomicity, **C**onsistency, **I**solation, **D**urability" in e.content
+    assert "### Example" in e.content and "bank accounts" in e.content
+    assert e.questions and all(len(q["options"]) >= 3 for q in e.questions)
+    for q in e.questions:
+        assert 0 <= q["answer_index"] < len(q["options"]) and len(set(q["options"])) == len(q["options"])
+    assert e.roles["by_rules"] > 0 and e.roles["model_trained_on"] > 0
+
+
+def test_explanation_of_normalization_lists_the_normal_forms(index):
+    e = explain(index, "Normalization", "deep")
+    assert e.content.startswith("> **In one line:** Normalization is the process")
+    types = e.content.split("### Types")[1].split("###")[0]
+    assert "1NF" in types and "2NF" in types and "3NF" in types
+    assert {r["title"] for r in e.related} & {"Keys and the Entity-Relationship Model", "Structured Query Language"}
+
+
+def test_explanation_never_repeats_a_sentence(index):
+    e = explain(index, "Normalization")
+    bullets = [ln for ln in e.content.splitlines() if ln.startswith("- ") and "vs" not in ln]
+    assert len(bullets) == len(set(bullets))
+
+
+def test_explain_endpoint(client, pdf_bytes):
+    doc = _upload(client, pdf_bytes)
+    url = f"/rag/documents/{doc['id']}/explain"
+    res = client.post(url, json={"topic": "transactions", "depth": "quick"})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["content"].startswith("> **In one line:**") and body["glossary"]
+    assert client.post(url, json={"topic": "  "}).status_code == 422
+    assert client.post(url, json={"topic": "transactions", "depth": "huge"}).status_code == 422
+    assert client.post(url, json={"topic": "photosynthesis"}).status_code == 404
