@@ -141,7 +141,7 @@ export default function FocusTimer({ topicId, onFinish }: { topicId: number; onF
           {PRESETS.map((p) => (
             <button key={p.minutes} onClick={() => { setMinutes(p.minutes); setRemaining(p.minutes * 60_000); }}
               className={`rounded-md border px-2.5 py-1 text-sm ${
-                minutes === p.minutes ? "border-accent bg-accent/15" : "border-border text-muted hover:text-foreground"
+                minutes === p.minutes ? "border-lavender bg-lavender/15" : "border-border text-muted hover:text-foreground"
               }`}>
               {p.label}
             </button>
@@ -156,19 +156,19 @@ export default function FocusTimer({ topicId, onFinish }: { topicId: number; onF
           </button>
         )}
         {phase === "running" && (
-          <button onClick={pause} className="flex-1 rounded-lg border border-border px-4 py-2 hover:border-accent">Pause</button>
+          <button onClick={pause} className="flex-1 rounded-lg border border-border px-4 py-2 hover:border-lavender">Pause</button>
         )}
         {phase === "paused" && (
           <button onClick={resume} className="flex-1 rounded-lg bg-accent px-4 py-2 font-medium text-black hover:opacity-90">Resume</button>
         )}
         {phase !== "idle" && (
-          <button onClick={() => finish(true)} className="flex-1 rounded-lg border border-border px-4 py-2 text-sm hover:border-accent">
+          <button onClick={() => finish(true)} className="flex-1 rounded-lg border border-border px-4 py-2 text-sm hover:border-lavender">
             Done, quiz me
           </button>
         )}
       </div>
       <p className="text-xs text-muted">When the time is up you get a short recall quiz on this topic.</p>
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </section>
   );
 }

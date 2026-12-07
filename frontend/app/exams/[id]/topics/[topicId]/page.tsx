@@ -1,19 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import FocusTimer from "@/components/FocusTimer";
 import RecallCheck from "@/components/RecallCheck";
+import StageTracker from "@/components/StageTracker";
 import {
   getBookPage,
   getStudyInfo,
+  getTopicProgress,
+  STAGES,
   streamExplanation,
   type BookPage,
   type Depth,
   type StudyInfo,
+  type TopicProgress,
 } from "@/lib/api";
 
 const DEPTHS: { value: Depth; label: string; hint: string }[] = [
@@ -29,7 +33,15 @@ function linkCitations(markdown: string): string {
   );
 }
 
-export default function StudyPage() {
+export default function StudyPageRoute() {
+  return (
+    <Suspense fallback={<p className="text-muted">Loading...</p>}>
+      <StudyPage />
+    </Suspense>
+  );
+}
+
+function StudyPage() {
   const { id, topicId } = useParams<{ id: string; topicId: string }>();
   const [info, setInfo] = useState<StudyInfo | null>(null);
   const [depth, setDepth] = useState<Depth>("standard");
@@ -41,6 +53,16 @@ export default function StudyPage() {
   const abortRef = useRef<AbortController | null>(null);
   const bookRef = useRef<HTMLElement>(null);
   const [recall, setRecall] = useState<{ intro?: string; key: number } | null>(null);
+  const [progress, setProgress] = useState<TopicProgress | null>(null);
+  const isNew = useSearchParams().get("new") === "1";
+
+  const refreshProgress = useCallback(() => {
+    getTopicProgress(Number(topicId)).then(setProgress).catch(() => undefined);
+  }, [topicId]);
+
+  useEffect(() => {
+    refreshProgress();
+  }, [refreshProgress]);
 
   useEffect(() => {
     getStudyInfo(Number(topicId))
@@ -66,6 +88,7 @@ export default function StudyPage() {
     try {
       await streamExplanation(Number(topicId), depth, setText, { fresh, signal: controller.signal });
       setStatus("done");
+      refreshProgress();
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
       setError(e instanceof Error ? e.message : "Could not explain this topic.");
@@ -84,7 +107,7 @@ export default function StudyPage() {
     }
   }
 
-  if (error && !info) return <p className="text-red-300">{error}</p>;
+  if (error && !info) return <p className="text-red-600">{error}</p>;
   if (!info) return <p className="text-muted">Loading...</p>;
 
   const pages =
@@ -104,12 +127,32 @@ export default function StudyPage() {
         </p>
       </div>
 
+      {progress && (
+        <div className="space-y-3">
+          <div className={`rounded-2xl px-4 py-3 text-sm ${isNew || !progress.last_activity ? "bg-accent" : "bg-lavender-soft/40"}`}>
+            {isNew || !progress.last_activity ? (
+              <><b>New topic.</b> You&apos;re starting from step 1{progress.stage === "pages" ? "" : ` (${STAGES.find((s) => s.value === progress.stage)?.label})`}.</>
+            ) : progress.stage === "done" ? (
+              <><b>Welcome back.</b> You&apos;ve finished this topic. Take another quiz any time to keep it fresh.</>
+            ) : (
+              <><b>Welcome back.</b> Continue from <b>{STAGES.find((s) => s.value === progress.stage)?.label}</b>: {STAGES.find((s) => s.value === progress.stage)?.hint.toLowerCase()}.</>
+            )}
+          </div>
+          <StageTracker stage={progress.stage} />
+          {progress.stage === "pages" && (
+            <Link href={`/exams/${id}`} className="inline-block rounded-full bg-charcoal px-5 py-2.5 text-sm font-medium text-white hover:opacity-90">
+              Upload your textbook and find this topic&apos;s pages
+            </Link>
+          )}
+        </div>
+      )}
+
       {info.mapping && (
         <div className="flex flex-wrap items-center gap-2">
           {DEPTHS.map((d) => (
             <button key={d.value} onClick={() => setDepth(d.value)}
               className={`rounded-lg border px-3 py-1.5 text-left text-sm ${
-                depth === d.value ? "border-accent bg-accent/15" : "border-border text-muted hover:text-foreground"
+                depth === d.value ? "border-lavender bg-lavender/15" : "border-border text-muted hover:text-foreground"
               }`}>
               <span className="font-medium">{d.label}</span> <span className="text-xs text-muted">· {d.hint}</span>
             </button>
@@ -128,7 +171,7 @@ export default function StudyPage() {
       )}
 
       {error && (
-        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>
+        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700">{error}</p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
@@ -141,11 +184,11 @@ export default function StudyPage() {
                   a: ({ href, children }) =>
                     href?.startsWith("#page-") ? (
                       <button onClick={() => openPage(Number(href.slice(6)))}
-                        className="rounded bg-accent/15 px-1 text-accent hover:bg-accent/25">
+                        className="rounded bg-lavender/15 px-1 text-lavender hover:bg-lavender/25">
                         {children}
                       </button>
                     ) : (
-                      <a href={href} target="_blank" rel="noreferrer" className="text-accent underline">{children}</a>
+                      <a href={href} target="_blank" rel="noreferrer" className="text-lavender underline">{children}</a>
                     ),
                 }}
               >
@@ -163,20 +206,20 @@ export default function StudyPage() {
         </article>
 
         <div className="space-y-6">
-        <FocusTimer topicId={Number(topicId)} onFinish={(mins) =>
-          info.mapping
-            ? setRecall({ key: Date.now(), intro: `${mins} focused minute${mins === 1 ? "" : "s"} done. Let's see what stuck.` })
-            : undefined} />
+        <FocusTimer topicId={Number(topicId)} onFinish={(mins) => {
+          refreshProgress();
+          if (info.mapping) setRecall({ key: Date.now(), intro: `${mins} focused minute${mins === 1 ? "" : "s"} done. Let's see what stuck.` });
+        }} />
         {info.mapping && !recall && (
           <button onClick={() => setRecall({ key: Date.now() })}
-            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-left hover:border-accent">
+            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-left hover:border-lavender">
             <span className="font-medium">Quiz me on this topic</span>
             <span className="block text-sm text-muted">5 questions from your book pages, graded with feedback.</span>
           </button>
         )}
         {recall && (
           <RecallCheck key={recall.key} topicId={Number(topicId)} intro={recall.intro}
-            onOpenPage={openPage} onClose={() => setRecall(null)} />
+            onOpenPage={openPage} onClose={() => { setRecall(null); refreshProgress(); }} />
         )}
         <aside ref={bookRef} className="space-y-3 rounded-xl border border-border bg-surface p-5">
           <h2 className="font-semibold">Your book</h2>
@@ -184,13 +227,13 @@ export default function StudyPage() {
             {pages.map((n) => (
               <button key={n} onClick={() => openPage(n)}
                 className={`rounded-md border px-2 py-0.5 text-sm ${
-                  page?.printed === n ? "border-accent bg-accent/15" : "border-border text-muted hover:text-foreground"
+                  page?.printed === n ? "border-lavender bg-lavender/15" : "border-border text-muted hover:text-foreground"
                 }`}>
                 p. {n}
               </button>
             ))}
           </div>
-          {pageError && <p className="text-sm text-red-300">{pageError}</p>}
+          {pageError && <p className="text-sm text-red-600">{pageError}</p>}
           {page ? (
             <div>
               <div className="mb-2 text-xs text-muted">Page {page.printed} (PDF page {page.pdf_page})</div>

@@ -16,10 +16,10 @@ function progressNote(p: TopicProgress): string {
 
 function Badge({ row }: { row: MappingRow }) {
   const m = row.mapping;
-  if (!m) return <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-muted">No pages yet</span>;
-  if (m.confirmed) return <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200">Confirmed</span>;
-  if (m.confidence >= 0.75) return <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-200">Good match</span>;
-  return <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Please check</span>;
+  if (!m) return <span className="rounded-full bg-black/5 px-2 py-0.5 text-xs text-muted">No pages yet</span>;
+  if (m.confirmed) return <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-700">Confirmed</span>;
+  if (m.confidence >= 0.75) return <span className="rounded-full bg-lavender/15 px-2 py-0.5 text-xs text-lavender">Good match</span>;
+  return <span className="rounded-full bg-accent px-2 py-0.5 text-xs text-foreground">Please check</span>;
 }
 
 export default function TopicRow({
@@ -68,7 +68,7 @@ export default function TopicRow({
           {progress && (
             <div className="mt-1.5 flex items-center gap-2">
               <div className="w-28"><Meter value={progress.readiness} size="sm" label={`${row.topic_title} readiness`} /></div>
-              <span className={`text-xs ${progress.weak ? "text-red-300" : "text-muted"}`}>
+              <span className={`text-xs ${progress.weak ? "text-red-600" : "text-muted"}`}>
                 {progress.weak ? "Weak · " : ""}{progressNote(progress)}
               </span>
             </div>
@@ -95,7 +95,7 @@ export default function TopicRow({
               {row.mapping ? "Change pages" : "Set pages"}
             </button>
           )}
-          <button onClick={onDelete} className="hover:text-red-300">Remove</button>
+          <button onClick={onDelete} className="hover:text-red-600">Remove</button>
         </div>
       )}
 
@@ -125,7 +125,7 @@ export default function TopicRow({
           <button type="button" onClick={() => setEditing(false)} className="text-muted hover:text-foreground">Cancel</button>
         </form>
       )}
-      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </li>
   );
 }

@@ -1,12 +1,18 @@
 @import "tailwindcss";
 
+/* Palette: white page, light canvas, white cards, charcoal sidebar and text,
+   lemon for primary actions and highlights, electric lavender for links, focus and charts */
 :root {
-  --background: #0d1117;
-  --surface: #161b26;
-  --border: #283044;
-  --foreground: #e6e9f0;
-  --muted: #8b93a7;
-  --accent: #6d8cff;
+  --background: #ffffff;
+  --canvas: #f1f1ee;        /* main panel behind the cards */
+  --surface: #ffffff;       /* cards */
+  --border: #e5e5e1;
+  --foreground: #1f2023;    /* charcoal */
+  --muted: #6e6f77;
+  --charcoal: #1f2023;
+  --accent: #fff44f;        /* lemon: fills only, too light for text on white */
+  --lavender: #7a52f4;      /* electric lavender, dark enough for text on white */
+  --lavender-soft: #bba8fa; /* lavender fill for charts and bubbles */
 }
 
 @theme inline {
@@ -16,7 +22,11 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
-  --font-sans: var(--font-geist-sans);
+  --color-lavender: var(--lavender);
+  --color-lavender-soft: var(--lavender-soft);
+  --color-charcoal: var(--charcoal);
+  --color-canvas: var(--canvas);
+  --font-sans: var(--font-poppins);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -25,6 +35,9 @@ body {
   color: var(--foreground);
 }
 
+::selection { background: color-mix(in srgb, var(--lavender) 45%, transparent); }
+
+:focus-visible { outline: 2px solid var(--lavender); outline-offset: 2px; }
 /* Summary text rendered from Markdown */
 .prose-summary h1, .prose-summary h2, .prose-summary h3 { font-weight: 600; margin: 1.1em 0 0.4em; }
 .prose-summary h1 { font-size: 1.35rem; }
@@ -34,7 +47,7 @@ body {
 .prose-summary ul, .prose-summary ol { margin: 0.5em 0 0.5em 1.4em; line-height: 1.7; }
 .prose-summary ul { list-style: disc; }
 .prose-summary ol { list-style: decimal; }
-.prose-summary strong { color: #fff; }
-.prose-summary code { background: #232a3a; padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+.prose-summary strong { color: var(--foreground); }
+.prose-summary code { background: #f1f1f4; padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
 .prose-summary table { border-collapse: collapse; margin: 0.8em 0; }
 .prose-summary th, .prose-summary td { border: 1px solid var(--border); padding: 0.35em 0.6em; }

@@ -38,7 +38,7 @@ def test_explanation_streams_with_printed_page_markers(client, mapped_topic, fak
 
 
 def test_explanation_needs_pages(client):
-    exam = client.post("/exams", json={"name": "X", "topics_text": "Sorting"}).json()
+    exam = client.post("/exams", json={"name": "Algorithms", "topics_text": "Sorting"}).json()
     tid = client.get(f"/exams/{exam['id']}").json()["topics"][0]["id"]
     assert client.get(f"/topics/{tid}/explanation").status_code == 409
 

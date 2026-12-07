@@ -262,7 +262,20 @@ export interface TopicProgress {
   recall: number | null;
   readiness: number;
   weak: boolean;
+  stage: Stage;
+  last_activity: string | null;
 }
+
+/** The step to continue a topic from. A new topic starts at the first one. */
+export type Stage = "pages" | "read" | "focus" | "quiz" | "done";
+
+export const STAGES: { value: Stage; label: string; hint: string }[] = [
+  { value: "pages", label: "Find pages", hint: "Link the topic to your textbook pages" },
+  { value: "read", label: "Read", hint: "Get an explanation from your book" },
+  { value: "focus", label: "Focus", hint: "Study it in a timed focus block" },
+  { value: "quiz", label: "Quiz", hint: "Answer recall questions (70% to finish)" },
+  { value: "done", label: "Done", hint: "You know this topic" },
+];
 
 export interface UnitProgress {
   unit: string;
@@ -332,3 +345,50 @@ export function createSummary(
     body: JSON.stringify(options),
   });
 }
+
+// ---------- Continue a topic, overview ----------
+
+export interface TopicRef {
+  topic_id: number;
+  title: string;
+  exam_id: number;
+  exam_name: string;
+  stage: Stage;
+  readiness: number;
+  last_activity: string | null;
+}
+
+export interface DayActivity {
+  day: string;
+  minutes: number;
+  answered: number;
+}
+
+export interface Overview {
+  exams: number;
+  topics: number;
+  done: number;
+  studying: number;
+  not_started: number;
+  readiness: number;
+  minutes_total: number;
+  minutes_week: number;
+  answered: number;
+  recall: number | null;
+  week: DayActivity[];
+  continue_topic: TopicRef | null;
+  weak_topics: TopicRef[];
+}
+
+/** Days are counted in the browser's time zone. */
+export const getOverview = () => request<Overview>(`/overview?tz=${-new Date().getTimezoneOffset()}`);
+export const getTopicProgress = (topicId: number) => request<TopicProgress>(`/topics/${topicId}/progress`);
+export const searchTopics = (q: string, examId?: number) =>
+  request<TopicRef[]>(`/topics/search?${new URLSearchParams({ q, ...(examId ? { exam_id: String(examId) } : {}) })}`);
+export const openTopic = (examId: number, title: string) =>
+  request<{ topic: TopicRef; created: boolean }>("/topics/open", json({ exam_id: examId, title }));
+export const getHealth = () => request<{ status: string; ai: boolean }>("/health");
+
+/** Link to a topic's study page; `fresh` shows the "starting from the first step" note. */
+export const topicHref = (t: { exam_id: number; topic_id: number }, fresh = false) =>
+  `/exams/${t.exam_id}/topics/${t.topic_id}${fresh ? "?new=1" : ""}`;

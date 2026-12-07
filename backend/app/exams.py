@@ -1,10 +1,10 @@
 """Exams and their syllabus topics."""
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from .db import (Attempt, Document, Exam, Explanation, Question, StudySession, Topic, TopicMapping,
@@ -52,18 +52,64 @@ def parse_topics(text: str) -> list[tuple[str, str]]:
 
 def _split(line: str) -> list[str]:
     parts = re.split(r"[;,]\s*", line)
-    return [p.strip(" .") for p in parts if len(p.strip(" .")) >= 2]
+    return [clean_title(p) for p in parts if len(clean_title(p)) >= MIN_TOPIC_CHARS]
+
+
+MIN_TOPIC_CHARS, MAX_TOPIC_CHARS = 2, 150
+MAX_TOPICS_TEXT = 20_000  # characters of pasted syllabus
+MAX_TOPICS_PER_EXAM = 300
+
+
+def clean_title(text: str) -> str:
+    """Trim, collapse spaces and cap the length of a topic title."""
+    return re.sub(r"\s+", " ", text).strip(" .")[:MAX_TOPIC_CHARS].strip()
 
 
 class ExamCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    subject: str = ""
+    subject: str = Field("", max_length=80)
     exam_date: Optional[date] = None
-    topics_text: str = ""
+    topics_text: str = Field("", max_length=MAX_TOPICS_TEXT)
+
+    @field_validator("name")
+    @classmethod
+    def name_long_enough(cls, v: str) -> str:
+        v = re.sub(r"\s+", " ", v).strip()
+        if len(v) < 2:
+            raise ValueError("Exam name needs at least 2 characters.")
+        return v
+
+    @field_validator("subject")
+    @classmethod
+    def tidy_subject(cls, v: str) -> str:
+        return re.sub(r"\s+", " ", v).strip()
+
+    @field_validator("exam_date")
+    @classmethod
+    def date_within_two_years(cls, v: Optional[date]) -> Optional[date]:
+        if v is None:
+            return v
+        today = date.today()
+        if v < today:
+            raise ValueError("Exam date can't be in the past.")
+        if v > max_exam_date(today):
+            raise ValueError("Exam date must be within the next 2 years.")
+        return v
+
+
+MAX_EXAM_YEARS = 2
+
+
+def max_exam_date(today: date) -> date:
+    """The latest allowed exam date: the same day, MAX_EXAM_YEARS from today (Feb 29 -> Feb 28)."""
+    try:
+        return today.replace(year=today.year + MAX_EXAM_YEARS)
+    except ValueError:
+        return today.replace(year=today.year + MAX_EXAM_YEARS, day=28)
 
 
 class TopicsAdd(BaseModel):
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=MAX_TOPICS_TEXT)
 
 
 class ExamDetail(BaseModel):
@@ -90,9 +136,15 @@ def get_exam_or_404(session: Session, exam_id: int) -> Exam:
 
 
 def _add_topics(session: Session, exam_id: int, text: str) -> list[Topic]:
+    parsed = parse_topics(text)
+    if not parsed:
+        raise HTTPException(400, "No topics found. Put one topic per line (at least 2 characters each).")
     existing = {t.title.lower() for t in session.exec(select(Topic).where(Topic.exam_id == exam_id))}
+    new = [(u, t) for u, t in parsed if t.lower() not in existing]
+    if len(existing) + len(new) > MAX_TOPICS_PER_EXAM:
+        raise HTTPException(400, f"An exam can have at most {MAX_TOPICS_PER_EXAM} topics.")
     added = []
-    for unit, title in parse_topics(text):
+    for unit, title in new:
         if title.lower() in existing:
             continue
         topic = Topic(exam_id=exam_id, unit=unit, title=title)
@@ -106,7 +158,12 @@ def _add_topics(session: Session, exam_id: int, text: str) -> list[Topic]:
 
 @router.post("/exams", response_model=Exam)
 def create_exam(req: ExamCreate, session: Session = Depends(get_session)):
-    exam = Exam(name=req.name.strip(), subject=req.subject.strip(),
+    taken = {e.lower() for e in session.exec(select(Exam.name)).all()}
+    if req.name.lower() in taken:
+        raise HTTPException(409, f'You already have an exam called "{req.name}".')
+    if req.topics_text.strip() and not parse_topics(req.topics_text):
+        raise HTTPException(400, "No topics found. Put one topic per line (at least 2 characters each).")
+    exam = Exam(name=req.name, subject=req.subject,
                 exam_date=req.exam_date.isoformat() if req.exam_date else None)
     session.add(exam)
     session.commit()

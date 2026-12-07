@@ -12,9 +12,9 @@ interface Props {
 }
 
 function scoreColor(score: number) {
-  if (score >= 7) return "text-emerald-300";
-  if (score >= 4) return "text-amber-300";
-  return "text-red-300";
+  if (score >= 7) return "text-emerald-700";
+  if (score >= 4) return "text-amber-700";
+  return "text-red-600";
 }
 
 /** A short recall check: one question at a time, graded right after each answer. */
@@ -86,7 +86,7 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
   );
 
   return (
-    <section ref={box} aria-label="Recall check" className="space-y-4 rounded-xl border border-accent/40 bg-surface p-5">
+    <section ref={box} aria-label="Recall check" className="space-y-4 rounded-xl border border-lavender/40 bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">Recall check</h2>
@@ -98,7 +98,7 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
       </div>
 
       {error && (
-        <div role="alert" className="space-y-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+        <div role="alert" className="space-y-2 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700">
           <p>{error}</p>
           {!quiz && (
             <button onClick={load} className="rounded border border-red-400/40 px-2 py-0.5 hover:bg-red-500/10">
@@ -128,10 +128,10 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
                     className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
                       isAnswer ? "border-emerald-500/60 bg-emerald-500/10"
                         : wrongPick ? "border-red-500/60 bg-red-500/10"
-                        : picked ? "border-accent bg-accent/10" : "border-border hover:border-muted"
+                        : picked ? "border-lavender bg-lavender/10" : "border-border hover:border-muted"
                     }`}>
                     <input type="radio" name={`q-${q.id}`} value={i} checked={picked} disabled={!!grade}
-                      onChange={() => setAnswer(String(i))} className="accent-[var(--color-accent)]" />
+                      onChange={() => setAnswer(String(i))} className="accent-[var(--color-lavender)]" />
                     {opt}
                   </label>
                 );
@@ -140,7 +140,7 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
           ) : (
             <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={!!grade} rows={5}
               placeholder="Write what you remember. Don't look at the book."
-              className="w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus:border-accent" />
+              className="w-full rounded-lg border border-border bg-background p-3 text-sm outline-none focus:border-lavender" />
           )}
 
           {!grade ? (
@@ -162,13 +162,13 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
               <p>{grade.feedback}</p>
               {grade.correct_points.length > 0 && q.kind === "concept" && (
                 <div>
-                  <div className="text-xs font-medium text-emerald-300">You got</div>
+                  <div className="text-xs font-medium text-emerald-700">You got</div>
                   <ul className="list-disc pl-5">{grade.correct_points.map((p) => <li key={p}>{p}</li>)}</ul>
                 </div>
               )}
               {grade.missing_points.length > 0 && q.kind === "concept" && (
                 <div>
-                  <div className="text-xs font-medium text-amber-300">You missed</div>
+                  <div className="text-xs font-medium text-amber-700">You missed</div>
                   <ul className="list-disc pl-5">{grade.missing_points.map((p) => <li key={p}>{p}</li>)}</ul>
                 </div>
               )}
@@ -179,7 +179,7 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
               <div className="flex flex-wrap gap-2">
                 {grade.page !== null && onOpenPage && (
                   <button onClick={() => onOpenPage(grade.page!)}
-                    className="rounded bg-accent/15 px-2 py-1 text-accent hover:bg-accent/25">
+                    className="rounded bg-lavender/15 px-2 py-1 text-lavender hover:bg-lavender/25">
                     Review p. {grade.page}
                   </button>
                 )}
@@ -208,7 +208,7 @@ export default function RecallCheck({ topicId, intro, onOpenPage, onClose }: Pro
             <div className="flex flex-wrap gap-1.5">
               {reviewPages.map((n) => (
                 <button key={n} onClick={() => onOpenPage(n)}
-                  className="rounded bg-accent/15 px-2 py-1 text-sm text-accent hover:bg-accent/25">
+                  className="rounded bg-lavender/15 px-2 py-1 text-sm text-lavender hover:bg-lavender/25">
                   Review p. {n}
                 </button>
               ))}

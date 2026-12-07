@@ -1,8 +1,8 @@
 /** A progress bar like a usage meter: fills up as the student gets ready. */
 export function meterColor(value: number): string {
-  if (value >= 0.7) return "bg-emerald-400";
-  if (value >= 0.4) return "bg-amber-400";
-  return "bg-red-400";
+  if (value >= 0.7) return "bg-emerald-500";
+  if (value >= 0.4) return "bg-accent";
+  return "bg-red-500";
 }
 
 export default function Meter({
@@ -23,7 +23,7 @@ export default function Meter({
       aria-valuemax={100}
       aria-valuenow={pct}
       aria-label={label ?? "Readiness"}
-      className={`w-full overflow-hidden rounded-full bg-white/10 ${height}`}
+      className={`w-full overflow-hidden rounded-full bg-black/10 ${height}`}
     >
       <div className={`${height} rounded-full transition-[width] duration-500 ${meterColor(value)}`} style={{ width: `${pct}%` }} />
     </div>

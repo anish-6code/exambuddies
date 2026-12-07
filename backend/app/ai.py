@@ -37,10 +37,14 @@ class AIError(Exception):
 _client: Optional[anthropic.Anthropic] = None
 
 
+def is_configured() -> bool:
+    return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"))
+
+
 def _get_client() -> anthropic.Anthropic:
     global _client
     if _client is None:
-        if not (os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")):
+        if not is_configured():
             raise AIError("ANTHROPIC_API_KEY is not set. Add it to backend/.env and restart the server.")
         _client = anthropic.Anthropic()
     return _client

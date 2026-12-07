@@ -116,7 +116,7 @@ export default function SummarizePage() {
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
             className={`flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-10 text-center transition ${
-              dragging ? "border-accent bg-accent/10" : "border-border hover:border-accent/60"
+              dragging ? "border-lavender bg-lavender/10" : "border-border hover:border-lavender/60"
             }`}
           >
             <span className="font-medium">{file ? file.name : "Drop a .pptx or .pdf here"}</span>
@@ -143,7 +143,7 @@ export default function SummarizePage() {
                   type="button"
                   onClick={() => setWords(l.words)}
                   className={`rounded-lg border px-3 py-1.5 text-sm ${
-                    words === l.words ? "border-accent bg-accent/15 text-foreground" : "border-border text-muted hover:text-foreground"
+                    words === l.words ? "border-lavender bg-lavender/15 text-foreground" : "border-border text-muted hover:text-foreground"
                   }`}
                 >
                   {l.label} · {l.words}
@@ -174,7 +174,7 @@ export default function SummarizePage() {
                   type="button"
                   onClick={() => setStyle(s.value)}
                   className={`rounded-lg border px-3 py-2 text-left ${
-                    style === s.value ? "border-accent bg-accent/15" : "border-border hover:border-accent/50"
+                    style === s.value ? "border-lavender bg-lavender/15" : "border-border hover:border-lavender/50"
                   }`}
                 >
                   <div className="text-sm font-medium">{s.label}</div>
@@ -194,7 +194,7 @@ export default function SummarizePage() {
                     type="button"
                     onClick={() => setMarks(m)}
                     className={`rounded-lg border px-4 py-1.5 text-sm ${
-                      marks === m ? "border-accent bg-accent/15" : "border-border text-muted hover:text-foreground"
+                      marks === m ? "border-lavender bg-lavender/15" : "border-border text-muted hover:text-foreground"
                     }`}
                   >
                     {m} marks
@@ -214,7 +214,7 @@ export default function SummarizePage() {
           </button>
 
           {error && (
-            <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
+            <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700">
               {error}
             </p>
           )}
@@ -230,10 +230,10 @@ export default function SummarizePage() {
                   {summary.marks ? ` · ${summary.marks} marks` : ""}
                 </span>
                 <div className="flex gap-2">
-                  <button onClick={copy} className="rounded-md border border-border px-3 py-1 text-sm hover:border-accent">
+                  <button onClick={copy} className="rounded-md border border-border px-3 py-1 text-sm hover:border-lavender">
                     {copied ? "Copied" : "Copy"}
                   </button>
-                  <button onClick={download} className="rounded-md border border-border px-3 py-1 text-sm hover:border-accent">
+                  <button onClick={download} className="rounded-md border border-border px-3 py-1 text-sm hover:border-lavender">
                     Download
                   </button>
                 </div>

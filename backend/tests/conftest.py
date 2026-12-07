@@ -21,6 +21,18 @@ def fresh_postgres():
     yield
 
 
+@pytest.fixture(autouse=True)
+def empty_tables():
+    """Each test starts from empty tables (exam names must be unique, and tests reuse names)."""
+    from sqlmodel import SQLModel
+
+    from app.db import engine
+
+    SQLModel.metadata.drop_all(engine)
+    SQLModel.metadata.create_all(engine)
+    yield
+
+
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient

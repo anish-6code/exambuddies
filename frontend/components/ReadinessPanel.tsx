@@ -49,13 +49,13 @@ export default function ReadinessPanel({ examId, progress }: { examId: number; p
           )}
           {progress.weak.length > 0 && (
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium uppercase tracking-wide text-red-300">Weak topics</div>
+              <div className="text-xs font-medium uppercase tracking-wide text-red-600">Weak topics</div>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {progress.weak.map((id) => {
                   const t = titles.get(id)!;
                   return (
                     <Link key={id} href={`/exams/${examId}/topics/${id}`}
-                      className="rounded-md border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-red-100 hover:bg-red-500/20">
+                      className="rounded-md border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-red-700 hover:bg-red-500/20">
                       {t.title} · {pct(t.recall ?? 0)} recall
                     </Link>
                   );

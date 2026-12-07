@@ -101,7 +101,7 @@ export default function ExamPage() {
     }
   }
 
-  if (error && !data) return <p className="text-red-300">{error}</p>;
+  if (error && !data) return <p className="text-red-600">{error}</p>;
   if (!data) return <p className="text-muted">Loading...</p>;
 
   const days = daysUntil(data.exam.exam_date);
@@ -124,7 +124,7 @@ export default function ExamPage() {
 
       {progress && progress.topics > 0 && <ReadinessPanel examId={examId} progress={progress} />}
 
-      {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
         <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
@@ -140,7 +140,7 @@ export default function ExamPage() {
                 )}
                 {unmapped === 0 && (
                   <button onClick={() => handleMap(true)} disabled={mapping}
-                    className="rounded-md border border-border px-3 py-1.5 text-sm hover:border-accent disabled:opacity-50">
+                    className="rounded-md border border-border px-3 py-1.5 text-sm hover:border-lavender disabled:opacity-50">
                     {mapping ? "Searching again..." : "Search again"}
                   </button>
                 )}
@@ -151,7 +151,7 @@ export default function ExamPage() {
             <p className="text-sm text-muted">Upload your textbook to find these topics in it.</p>
           )}
           {warnings.map((w) => (
-            <p key={w} className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">{w}</p>
+            <p key={w} className="rounded-lg border border-accent bg-accent/30 px-3 py-2 text-sm text-foreground">{w}</p>
           ))}
           {rows.length === 0 && <p className="text-sm text-muted">No topics yet. Add some below.</p>}
           {groupByUnit(rows).map(([unit, unitRows]) => (
@@ -176,7 +176,7 @@ export default function ExamPage() {
             <textarea value={newTopics} onChange={(e) => setNewTopics(e.target.value)} rows={3}
               placeholder="Add topics, one per line"
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-            <button onClick={handleAddTopics} className="rounded-lg border border-border px-4 py-1.5 text-sm hover:border-accent">
+            <button onClick={handleAddTopics} className="rounded-lg border border-border px-4 py-1.5 text-sm hover:border-lavender">
               Add topics
             </button>
           </div>
@@ -189,14 +189,14 @@ export default function ExamPage() {
             {books.map((d) => (
               <li key={d.id} className="rounded-lg border border-border px-3 py-2 text-sm">
                 <div className="font-medium">{d.filename}</div>
-                <div className={d.status === "failed" ? "text-red-300" : "text-muted"}>
+                <div className={d.status === "failed" ? "text-red-600" : "text-muted"}>
                   {d.status === "failed" ? d.error : `${d.pages} pages`}
                 </div>
               </li>
             ))}
           </ul>
           <button onClick={() => fileRef.current?.click()} disabled={uploading}
-            className="w-full rounded-lg border-2 border-dashed border-border px-4 py-6 text-sm text-muted hover:border-accent/60 disabled:opacity-50">
+            className="w-full rounded-lg border-2 border-dashed border-border px-4 py-6 text-sm text-muted hover:border-lavender/60 disabled:opacity-50">
             {uploading ? "Reading the book..." : "Upload textbook PDF"}
           </button>
           <input ref={fileRef} type="file" accept=".pdf" className="hidden" onChange={(e) => handleUpload(e.target.files?.[0])} />

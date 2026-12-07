@@ -1,7 +1,7 @@
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json()["status"] == "ok" and isinstance(r.json()["ai"], bool)
 
 
 def test_tables_created(client):

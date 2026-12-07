@@ -43,7 +43,7 @@ def test_new_quiz_hides_answers(client, mapped_topic, fake_questions):
 
 
 def test_quiz_needs_pages(client):
-    exam = client.post("/exams", json={"name": "X", "topics_text": "Sorting"}).json()
+    exam = client.post("/exams", json={"name": "Algorithms", "topics_text": "Sorting"}).json()
     tid = client.get(f"/exams/{exam['id']}").json()["topics"][0]["id"]
     assert client.post(f"/topics/{tid}/quiz").status_code == 409
 

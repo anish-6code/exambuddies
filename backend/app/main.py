@@ -50,7 +50,8 @@ app.add_middleware(
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    """`ai` says whether an Anthropic API key is set (the key itself is never returned)."""
+    return {"status": "ok", "ai": ai.is_configured()}
 
 
 @app.post("/documents", response_model=Document)

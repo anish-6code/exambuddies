@@ -63,7 +63,16 @@ def test_dashboard_orders_by_exam_date(client):
     later = client.post("/exams", json={"name": "Later", "exam_date": (today + timedelta(days=30)).isoformat()}).json()
     soon = client.post("/exams", json={"name": "Soon", "exam_date": (today + timedelta(days=2)).isoformat()}).json()
     undated = client.post("/exams", json={"name": "Undated"}).json()
-    past = client.post("/exams", json={"name": "Past", "exam_date": (today - timedelta(days=3)).isoformat()}).json()
+    past = client.post("/exams", json={"name": "Past"}).json()
+    # The API refuses past dates, so set one directly, as for an exam that has since happened
+    from sqlmodel import Session
+
+    from app.db import Exam, engine
+    with Session(engine) as s:
+        row = s.get(Exam, past["id"])
+        row.exam_date = (today - timedelta(days=3)).isoformat()
+        s.add(row)
+        s.commit()
     order = [e["exam"]["id"] for e in client.get("/dashboard").json()]
     mine = [i for i in order if i in {later["id"], soon["id"], undated["id"], past["id"]}]
     assert mine == [soon["id"], later["id"], undated["id"], past["id"]]
