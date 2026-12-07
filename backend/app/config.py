@@ -14,4 +14,6 @@ DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'exambuddies
 # (e.g. "https://exambuddies.vercel.app,http://localhost:3000").
 FRONTEND_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("FRONTEND_ORIGIN", "http://localhost:3000").split(",") if o.strip()]
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "100"))
+# Where the local RAG engine keeps each document's trained vectors and index
+RAG_DIR = os.getenv("RAG_DIR", str(BACKEND_DIR / "rag_store"))
 

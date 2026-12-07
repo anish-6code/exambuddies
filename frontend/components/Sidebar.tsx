@@ -9,6 +9,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" },
   { href: "/exams", label: "Exams", icon: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5" },
   { href: "/summarize", label: "Summarizer", icon: "M5 5h14M5 10h14M5 15h9M5 20h6" },
+  { href: "/rag", label: "RAG (local)", icon: "M12 3a4 4 0 0 1 4 4v1a4 4 0 0 1 0 8v1a4 4 0 0 1-8 0v-1a4 4 0 0 1 0-8V7a4 4 0 0 1 4-4zM12 8v8M9 12h6" },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -36,7 +37,7 @@ export default function Sidebar() {
       <div className="flex items-center justify-between gap-4 lg:flex-col lg:items-stretch lg:gap-8">
         <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-sm font-bold text-charcoal">EB</span>
-          ExamBuddies
+          <span className="hidden min-[420px]:inline">ExamBuddies</span>
         </Link>
         <nav className="flex gap-1 lg:flex-col lg:gap-2">
           {NAV.map((n) => (

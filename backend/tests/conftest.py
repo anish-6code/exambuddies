@@ -7,6 +7,7 @@ import pytest
 # suite against Postgres instead (its tables are dropped and re-created).
 _tmp = tempfile.mkdtemp(prefix="exambuddies-test-")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db"
+os.environ["RAG_DIR"] = f"{_tmp}/rag_store"
 
 
 @pytest.fixture(scope="session", autouse=True)

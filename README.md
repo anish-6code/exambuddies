@@ -46,6 +46,23 @@ finds the exact pages for your exam topics, explains them, quizzes you, and show
   - per unit and for the whole exam, with weak topics and a **Study next** suggestion
 - **Home dashboard**: every exam, soonest first, with days left, readiness and the next topic to study
 
+### Local RAG summarizer (built from scratch, no API key)
+A retrieval-augmented summarizer written by us in Python + NumPy. It runs entirely on your own
+computer: no AI service, no pretrained model, nothing leaves your machine. Open **RAG (local)** in the app.
+
+| Step | What we built | Where |
+|---|---|---|
+| Read | Pages are split into sentences (wrapped lines joined, bullets and headings kept apart) and ~90-word passages that never cross a page | `backend/app/rag/text.py` |
+| Train | A **word2vec skip-gram neural network with negative sampling**, trained by mini-batch gradient descent on *your* document. The UI shows the falling training loss and lets you look up which words the model learned are related | `rag/word2vec.py` |
+| Embed | Sentence and passage vectors with **SIF** weighting (rare words count more, the shared "grammar" direction is removed) | `rag/encoder.py` |
+| Index | A **vector store**: exact search for small documents, an **IVF index** (our own k-means++ clustering) for big books; saved to `backend/rag_store/` | `rag/store.py` |
+| Retrieve | **Hybrid search**: vector similarity + **BM25** keywords, merged by **reciprocal rank fusion**; a light stemmer matches "normalization" with "normal forms" | `rag/retrieve.py` |
+| Summarize | **Extractive**: each sentence is scored by relevance, **TextRank** centrality and its passage's rank; **MMR** picks sentences without repeating itself; every point cites its page. With no topic, the document is cut into sections where the subject changes (TextTiling-style) and each section is summarized in order | `rag/summarize.py` |
+
+It is extractive: it picks the best sentences from your document instead of writing new ones, so
+it never invents facts, and every line shows the page it came from. Training takes a few seconds
+per document and happens once.
+
 ## Project layout
 
 ```
@@ -130,6 +147,11 @@ $env:TEST_DATABASE_URL = "postgresql://USER:PASSWORD@HOST/exambuddies_test"
 | POST | `/questions/{id}/answer` | Grade an answer `{"answer": "..."}` (MCQ: the option's index) |
 | GET | `/exams/{id}/progress` | Readiness per topic, unit and exam; weak topics; next topic |
 | GET | `/dashboard` | All exams with days left and readiness |
+| GET | `/rag/documents` | Documents with their local RAG index status |
+| POST | `/rag/documents/{id}/index` | Train word2vec and build the vector index (`?rebuild=true` to retrain) |
+| POST | `/rag/documents/{id}/summary` | Local summary `{"query": "Normalization", "words": 250, "style": "bullets"}` (no query = whole document) |
+| POST | `/rag/documents/{id}/search` | Hybrid search `{"query": "B+ tree", "k": 6}` |
+| GET | `/rag/documents/{id}/similar?word=deadlock` | Words the model learned are related |
 
 ## Deploy
 

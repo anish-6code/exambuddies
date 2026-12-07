@@ -26,3 +26,6 @@ Thumbs.db
 
 # Local preview config
 .claude/
+
+# Local RAG engine: trained vectors and indexes (rebuilt from the database when missing)
+backend/rag_store/

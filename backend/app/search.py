@@ -30,8 +30,9 @@ class Hit:
 
 
 class PageIndex:
-    def __init__(self, pages: list[str], k1: float = 1.5, b: float = 0.75):
-        self.docs = [Counter(tokenize(p)) for p in pages]
+    def __init__(self, pages: list[str], k1: float = 1.5, b: float = 0.75, tokenizer=tokenize):
+        self.tokenize = tokenizer
+        self.docs = [Counter(tokenizer(p)) for p in pages]
         self.lengths = [sum(d.values()) for d in self.docs]
         self.avg = (sum(self.lengths) / len(self.lengths)) if self.lengths else 0
         df: Counter = Counter()
@@ -42,7 +43,7 @@ class PageIndex:
         self.k1, self.b = k1, b
 
     def scores(self, query: str) -> list[float]:
-        terms = tokenize(query)
+        terms = self.tokenize(query)
         out = []
         for d, length in zip(self.docs, self.lengths):
             s = 0.0

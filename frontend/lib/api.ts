@@ -392,3 +392,84 @@ export const getHealth = () => request<{ status: string; ai: boolean }>("/health
 /** Link to a topic's study page; `fresh` shows the "starting from the first step" note. */
 export const topicHref = (t: { exam_id: number; topic_id: number }, fresh = false) =>
   `/exams/${t.exam_id}/topics/${t.topic_id}${fresh ? "?new=1" : ""}`;
+
+// ---------- Local RAG engine (runs on this computer, no API key) ----------
+
+export interface RagTraining {
+  tokens: number;
+  vocab: number;
+  dims: number;
+  window: number;
+  negative: number;
+  epochs: number;
+  pairs: number;
+  seconds: number;
+  loss: number[];
+}
+
+export interface RagStats {
+  label: "Page" | "Slide";
+  pages: number;
+  words: number;
+  sentences: number;
+  chunks: number;
+  index: string;
+  training: RagTraining;
+  build_seconds: number;
+}
+
+export interface RagDoc {
+  document_id: number;
+  filename: string;
+  kind: "pptx" | "pdf";
+  pages: number;
+  indexed: boolean;
+  stats: RagStats | null;
+}
+
+export interface RagSource {
+  page: number;
+  preview: string;
+  score: number;
+  dense: number;
+  lexical: number;
+  dense_rank: number | null;
+  lexical_rank: number | null;
+  used: boolean;
+}
+
+export interface RagSummary {
+  document_id: number;
+  title: string;
+  content: string;
+  word_count: number;
+  key_terms: string[];
+  sources: RagSource[];
+  stats: {
+    mode: "topic" | "whole document";
+    passages: number;
+    sentences: number;
+    source_words: number;
+    compression: number;
+    key_term_coverage: number;
+    ms: number;
+  };
+}
+
+export interface RagNeighbours {
+  word: string;
+  token: string;
+  count: number;
+  neighbours: { word: string; score: number }[];
+}
+
+export const listRagDocuments = () => request<RagDoc[]>("/rag/documents");
+
+export const buildRagIndex = (docId: number, rebuild = false) =>
+  request<RagDoc>(`/rag/documents/${docId}/index${rebuild ? "?rebuild=true" : ""}`, { method: "POST" });
+
+export const ragSummary = (docId: number, body: { query?: string; words: number; style: "bullets" | "paragraph" }) =>
+  request<RagSummary>(`/rag/documents/${docId}/summary`, json(body));
+
+export const ragSimilar = (docId: number, word: string) =>
+  request<RagNeighbours>(`/rag/documents/${docId}/similar?word=${encodeURIComponent(word)}`);
